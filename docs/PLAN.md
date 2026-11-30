@@ -51,10 +51,10 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [x] Export GPX.
 
 ## 5. Today & Progress
-- [ ] Today screen: calories in vs. estimated burn, macros, today's workout/activity.
-- [ ] Progress: body weight log + trend line, weekly training volume, weekly distance,
+- [x] Today screen: calories in vs. estimated burn, macros, today's workout/activity.
+- [x] Progress: body weight log + trend line, weekly training volume, weekly distance,
       nutrient averages.
-- [ ] Streaks and simple goals.
+- [x] Streaks and simple goals.
 
 ## 6. Later / optional
 - [ ] Backup/restore to a file (and optionally Google Drive).

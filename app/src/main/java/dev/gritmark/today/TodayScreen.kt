@@ -1,16 +1,207 @@
 package dev.gritmark.today
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
-import dev.gritmark.core.ui.components.EmptyState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.activity.data.Activity
+import dev.gritmark.activity.data.ActivityRepository
+import dev.gritmark.activity.record.RecordingController
+import dev.gritmark.activity.ui.ActivityDetailRoute
+import dev.gritmark.activity.ui.RecordingRoute
+import dev.gritmark.activity.ui.paceOrSpeed
+import dev.gritmark.core.settings.SettingsRepository
+import dev.gritmark.core.settings.UserSettings
+import dev.gritmark.core.time.Dates
+import dev.gritmark.core.ui.components.ProgressRow
+import dev.gritmark.core.ui.components.SectionCard
+import dev.gritmark.core.ui.components.StatBlock
+import dev.gritmark.core.ui.nav.EatRoute
 import dev.gritmark.core.ui.nav.TabTopBar
+import dev.gritmark.core.units.Format
+import dev.gritmark.nutrition.data.NutritionMath
+import dev.gritmark.nutrition.data.NutritionRepository
+import dev.gritmark.nutrition.data.Nutrients
+import dev.gritmark.nutrition.ui.nutrients
+import dev.gritmark.progress.EnergyMath
+import dev.gritmark.progress.Trends
+import dev.gritmark.workout.data.WorkoutRepository
+import dev.gritmark.workout.data.WorkoutSummary
+import dev.gritmark.workout.ui.LiveWorkoutRoute
+import dev.gritmark.workout.ui.WorkoutDetailRoute
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import javax.inject.Inject
+
+data class TodayState(
+    val settings: UserSettings = UserSettings(),
+    val totals: Map<String, Double> = emptyMap(),
+    val targets: Map<String, Double?> = emptyMap(),
+    val workouts: List<WorkoutSummary> = emptyList(),
+    val activities: List<Activity> = emptyList(),
+    val weekSessions: Int = 0,
+    val weekDistance: Double = 0.0,
+    val trainingStreak: Int = 0,
+    val loggingStreak: Int = 0,
+) {
+    val exerciseKcal: Double get() =
+        workouts.sumOf { EnergyMath.strength(settings.bodyWeightKg, ((it.endedAt ?: it.startedAt) - it.startedAt) / 1000) } +
+            activities.sumOf { EnergyMath.activity(it.type, settings.bodyWeightKg, it.distanceMeters, it.movingSeconds, it.elevationGainMeters) }
+    val burnKcal: Double get() = EnergyMath.restingPerDay(settings.bodyWeightKg) + exerciseKcal
+}
+
+@HiltViewModel
+class TodayViewModel @Inject constructor(
+    workouts: WorkoutRepository,
+    activities: ActivityRepository,
+    nutrition: NutritionRepository,
+    settings: SettingsRepository,
+    recorder: RecordingController,
+) : ViewModel() {
+    private val today = LocalDate.now()
+    val activeWorkout = workouts.observeActiveWorkout().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val recording = recorder.stats
+
+    val state = combine(
+        settings.settings,
+        nutrition.observeDay(today),
+        nutrition.observeTargets(),
+        combine(workouts.observeHistory(), activities.observeFinished()) { w, a -> w to a },
+        nutrition.observeLoggedDates(),
+    ) { s, diary, targets, (ws, acts), loggedDates ->
+        val weekStart = Dates.startOfDay(Trends.weekStart(today))
+        val dayStart = Dates.startOfDay(today)
+        val trainingDays = (ws.map { Dates.toDate(it.startedAt) } + acts.map { Dates.toDate(it.startedAt) }).toSet()
+        TodayState(
+            settings = s,
+            totals = NutritionMath.sum(diary.map { it.nutrients() }),
+            targets = targets,
+            workouts = ws.filter { it.startedAt >= dayStart },
+            activities = acts.filter { it.startedAt >= dayStart },
+            weekSessions = ws.count { it.startedAt >= weekStart } + acts.count { it.startedAt >= weekStart },
+            weekDistance = acts.filter { it.startedAt >= weekStart }.sumOf { it.distanceMeters },
+            trainingStreak = Trends.streak(trainingDays, today),
+            loggingStreak = Trends.streak(loggedDates.toSet(), today),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayState())
+
+    init { viewModelScope.launch { recorder.restore() } }
+}
 
 @Composable
-fun TodayScreen(nav: NavController, onSettings: () -> Unit) {
+fun TodayScreen(nav: NavController, onSettings: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
+    val st by vm.state.collectAsStateWithLifecycle()
+    val activeWorkout by vm.activeWorkout.collectAsStateWithLifecycle()
+    val recording by vm.recording.collectAsStateWithLifecycle()
+    val u = st.settings.unitSystem
+
     Scaffold(topBar = { TabTopBar("Today", onSettings) }) { p ->
-        EmptyState("Welcome to Gritmark", "Your day at a glance will show up here.", Modifier.padding(p))
+        LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Text(Dates.dayYear(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium) }
+            activeWorkout?.let { w ->
+                item { Banner("${w.name} in progress", "Started ${Dates.time(w.startedAt)}", Icons.Filled.FitnessCenter) { nav.navigate(LiveWorkoutRoute) } }
+            }
+            recording?.let { r ->
+                item { Banner("${r.type.title} recording", "${Format.distance(r.distanceMeters, u)} · ${Format.clock(r.movingSeconds)}", Icons.Filled.PlayArrow) { nav.navigate(RecordingRoute) } }
+            }
+            item {
+                SectionCard("Energy", Modifier.clickable { nav.navigate(EatRoute) }) {
+                    val eaten = st.totals[Nutrients.ENERGY] ?: 0.0
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        StatBlock("Eaten", "${eaten.toInt()} kcal")
+                        StatBlock("Est. burn", "${st.burnKcal.toInt()} kcal")
+                        StatBlock(if (eaten <= st.burnKcal) "Deficit" else "Surplus", "${kotlin.math.abs(st.burnKcal - eaten).toInt()} kcal")
+                    }
+                    Text(
+                        "Burn ≈ resting (${EnergyMath.restingPerDay(st.settings.bodyWeightKg).toInt()}) + exercise (${st.exerciseKcal.toInt()}). A rough estimate from body weight.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ProgressRow("Energy target", eaten, st.targets[Nutrients.ENERGY], "kcal")
+                    ProgressRow("Protein", st.totals[Nutrients.PROTEIN] ?: 0.0, st.targets[Nutrients.PROTEIN], "g", MaterialTheme.colorScheme.secondary)
+                    ProgressRow("Carbs", st.totals[Nutrients.CARBS] ?: 0.0, st.targets[Nutrients.CARBS], "g", MaterialTheme.colorScheme.tertiary)
+                    ProgressRow("Fat", st.totals[Nutrients.FAT] ?: 0.0, st.targets[Nutrients.FAT], "g", MaterialTheme.colorScheme.error)
+                }
+            }
+            item {
+                SectionCard("Today's training") {
+                    if (st.workouts.isEmpty() && st.activities.isEmpty()) {
+                        Text("Nothing yet. Start a workout on Train or a run on Move.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    st.workouts.forEach { w ->
+                        ListItem(
+                            headlineContent = { Text(w.name) },
+                            supportingContent = { Text("${w.setCount} sets · ${Format.weight(w.volumeKg, u)} volume") },
+                            leadingContent = { Icon(Icons.Filled.FitnessCenter, null) },
+                            modifier = Modifier.clickable { nav.navigate(WorkoutDetailRoute(w.id)) },
+                        )
+                    }
+                    st.activities.forEach { a ->
+                        ListItem(
+                            headlineContent = { Text(a.title) },
+                            supportingContent = { Text("${Format.distance(a.distanceMeters, u)} · ${Format.clock(a.movingSeconds)} · ${paceOrSpeed(a.type, a.avgSpeedMps, u)}") },
+                            leadingContent = { Icon(Icons.Filled.PlayArrow, null) },
+                            modifier = Modifier.clickable { nav.navigate(ActivityDetailRoute(a.id)) },
+                        )
+                    }
+                }
+            }
+            item {
+                SectionCard("This week") {
+                    val g = st.settings
+                    if (g.weeklySessionGoal > 0) ProgressRow("Sessions", st.weekSessions.toDouble(), g.weeklySessionGoal.toDouble(), "")
+                    else Text("Sessions: ${st.weekSessions}")
+                    if (g.weeklyDistanceGoalM > 0) ProgressRow(
+                        "Distance", dev.gritmark.core.units.Units.distanceFromMeters(st.weekDistance, u),
+                        dev.gritmark.core.units.Units.distanceFromMeters(g.weeklyDistanceGoalM, u), dev.gritmark.core.units.Units.distanceUnit(u),
+                    ) else Text("Distance: ${Format.distance(st.weekDistance, u)}")
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        StatBlock("Training streak", "${st.trainingStreak} day${if (st.trainingStreak == 1) "" else "s"}")
+                        StatBlock("Food log streak", "${st.loggingStreak} day${if (st.loggingStreak == 1) "" else "s"}")
+                    }
+                }
+            }
+            item { androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun Banner(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null)
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(sub, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }

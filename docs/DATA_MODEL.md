@@ -12,9 +12,12 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 4 | activities, track_points, best_efforts |
 
 ## Core
-- **UserSettings** (DataStore, not Room): unit system, body weight default, nutrient targets,
-  theme.
-- **BodyWeightEntry**: id, timestamp, weightKg, note
+- **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
+  weigh-in), theme, weekly session goal, weekly distance goal.
+- **BodyWeightEntry**: id, timestamp, weightKg, note. Trend line = exponential smoothing
+  (10 %/day, gap-aware) in `progress/ProgressMath.kt`.
+- Energy burn on Today is an estimate: ~24 kcal/kg/day resting + activity (per-kg-per-km for foot
+  sports, METs for rides and strength).
 
 ## Strength training
 - **Exercise**: id, name, primaryMuscle, secondaryMuscles (list), equipment, isCustom, archived
@@ -75,4 +78,4 @@ Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 | Workout                  | ExerciseSessionRecord (strength) |
 | Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord (`activity-<id>`); sessions from other apps are imported as Activities without a route |
 | DiaryEntry (per meal)    | NutritionRecord, one per meal per day (`nutrition-<date>-<MEAL>`) |
-| BodyWeightEntry          | WeightRecord                     |
+| BodyWeightEntry          | WeightRecord (`weight-<id>`)     |

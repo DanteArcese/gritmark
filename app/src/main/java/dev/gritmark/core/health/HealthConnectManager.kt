@@ -17,6 +17,7 @@ import dev.gritmark.activity.data.TrackPoint
 import dev.gritmark.activity.track.ActivityType
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import dev.gritmark.nutrition.data.Meal
@@ -48,6 +49,7 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(NutritionRecord::class),
         HealthPermission.getWritePermission(DistanceRecord::class),
+        HealthPermission.getWritePermission(WeightRecord::class),
         HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE,
         // Read: import runs/rides recorded by watches and other apps.
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
@@ -249,6 +251,16 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> ActivityType.HIKE
         else -> null
     }
+
+    suspend fun writeWeight(id: Long, at: Long, kg: Double) {
+        if (!can(HealthPermission.getWritePermission(WeightRecord::class))) return
+        guarded("write weight") { c ->
+            val t = Instant.ofEpochMilli(at)
+            c.insertRecords(listOf(WeightRecord(time = t, zoneOffset = ZoneId.systemDefault().rules.getOffset(t), weight = Mass.kilograms(kg), metadata = Metadata.manualEntry("weight-$id", at))))
+        }
+    }
+
+    suspend fun deleteWeight(id: Long) = deleteByClientId(WeightRecord::class, "weight-$id")
 
     suspend fun deleteStrengthWorkout(workoutId: Long) = deleteByClientId(ExerciseSessionRecord::class, "workout-$workoutId")
 

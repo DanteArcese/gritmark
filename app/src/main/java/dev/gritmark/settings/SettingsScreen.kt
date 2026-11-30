@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.core.body.BodyRepository
 import dev.gritmark.core.health.HealthConnectManager
 import dev.gritmark.core.health.HealthConnectStatus
 import dev.gritmark.core.settings.SettingsRepository
@@ -43,6 +44,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
+    private val body: BodyRepository,
     val health: HealthConnectManager,
 ) : ViewModel() {
     val healthGranted = health.granted
@@ -50,13 +52,17 @@ class SettingsViewModel @Inject constructor(
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     fun setUnits(v: UnitSystem) = viewModelScope.launch { repo.setUnitSystem(v) }
     fun setTheme(v: ThemeMode) = viewModelScope.launch { repo.setThemeMode(v) }
-    fun setBodyWeight(kg: Double) = viewModelScope.launch { repo.setBodyWeightKg(kg) }
+    fun setBodyWeight(kg: Double) = viewModelScope.launch { body.add(kg) }
+    fun setSessionGoal(n: Int) = viewModelScope.launch { repo.setWeeklySessionGoal(n) }
+    fun setDistanceGoal(m: Double) = viewModelScope.launch { repo.setWeeklyDistanceGoalM(m) }
 }
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var editWeight by remember { mutableStateOf(false) }
+    var editSessions by remember { mutableStateOf(false) }
+    var editDistance by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { BackTopBar("Settings", onBack) }) { p ->
         Column(Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState())) {
@@ -69,9 +75,22 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             SettingHeader("Body")
             ListItem(
                 headlineContent = { Text("Body weight") },
-                supportingContent = { Text("Used for calorie burn estimates") },
+                supportingContent = { Text("Used for calorie burn estimates. Changing it logs a weigh-in.") },
                 trailingContent = { Text(Format.weight(s.bodyWeightKg, s.unitSystem)) },
                 modifier = Modifier.clickable { editWeight = true },
+            )
+
+            SettingHeader("Weekly goals")
+            ListItem(
+                headlineContent = { Text("Sessions per week") },
+                supportingContent = { Text("Workouts, runs, rides, walks and hikes") },
+                trailingContent = { Text(if (s.weeklySessionGoal > 0) s.weeklySessionGoal.toString() else "Off") },
+                modifier = Modifier.clickable { editSessions = true },
+            )
+            ListItem(
+                headlineContent = { Text("Distance per week") },
+                trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
+                modifier = Modifier.clickable { editDistance = true },
             )
 
             SettingHeader("Health Connect")
@@ -94,6 +113,13 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             onConfirm = { vm.setBodyWeight(Units.weightToKg(it, s.unitSystem)); editWeight = false },
         )
     }
+    if (editSessions) NumberInputDialog("Sessions per week", "0 = off", s.weeklySessionGoal.toString(), { editSessions = false }) {
+        vm.setSessionGoal(it.toInt().coerceIn(0, 21)); editSessions = false
+    }
+    if (editDistance) NumberInputDialog(
+        "Distance per week", "${Units.distanceUnit(s.unitSystem)} (0 = off)",
+        Format.number(Units.distanceFromMeters(s.weeklyDistanceGoalM, s.unitSystem)), { editDistance = false },
+    ) { vm.setDistanceGoal((it * Units.metersPerDistanceUnit(s.unitSystem)).coerceAtLeast(0.0)); editDistance = false }
 }
 
 @Composable

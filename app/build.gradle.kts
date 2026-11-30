@@ -47,6 +47,9 @@ android {
         compose = true
         buildConfig = true
     }
+    // Exported Room schemas as debug-only assets so Robolectric migration tests can build old
+    // versions (Robolectric reads the app variant's assets). Never in release builds.
+    sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
@@ -91,6 +94,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.room.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
     testImplementation(platform(libs.compose.bom))
