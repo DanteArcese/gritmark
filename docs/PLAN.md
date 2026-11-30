@@ -76,7 +76,7 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 
 ## 10. Owner feature requests (GitHub issues)
 - [x] #2 Training plans (dated multi-week schedule, Today card, week view, JSON import/export).
-- [ ] #4 Lifting progression · [ ] #5 Running goal · [ ] #3 Structured runs · [ ] #6 Reminders ·
+- [x] #4 Lifting progression · [ ] #5 Running goal · [ ] #3 Structured runs · [ ] #6 Reminders ·
       [ ] #8 History import (needs a Liftoff export sample) · [ ] #7 Body measurements
 
 ## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")

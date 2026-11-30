@@ -26,7 +26,7 @@ class WorkoutRepositoryTest {
     @Before fun setUp() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).allowMainThreadQueries().build()
-        repo = WorkoutRepository(db, HealthConnectManager(ctx))
+        repo = WorkoutRepository(db, HealthConnectManager(ctx), dev.gritmark.core.settings.SettingsRepository(ctx))
     }
 
     @After fun tearDown() = db.close()

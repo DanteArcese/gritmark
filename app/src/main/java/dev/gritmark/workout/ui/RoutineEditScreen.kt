@@ -67,7 +67,6 @@ fun RoutineEditScreen(nav: NavController, vm: RoutineEditViewModel = hiltViewMod
     val items by vm.items.collectAsStateWithLifecycle()
     var rename by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<RoutineExercise?>(null) }
     val r = routine
 
     Scaffold(
@@ -100,13 +99,16 @@ fun RoutineEditScreen(nav: NavController, vm: RoutineEditViewModel = hiltViewMod
                             Text(row.exercise.name, style = MaterialTheme.typography.titleMedium)
                             val i = row.item
                             val reps = if (i.targetRepsMin == i.targetRepsMax) "${i.targetRepsMin}" else "${i.targetRepsMin}–${i.targetRepsMax}"
-                            Text("${i.targetSets} × $reps · rest ${i.restSeconds}s", style = MaterialTheme.typography.bodyMedium)
+                            val scheme = if (row.setTargets.isNotEmpty()) row.targets.joinToString(" / ") { it.label } else "${i.targetSets} × $reps"
+                            Text("$scheme · rest ${i.restSeconds}s", style = MaterialTheme.typography.bodyMedium)
+                            if (i.progression != dev.gritmark.workout.data.ProgressionRule.NONE) Text(i.progression.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                            if (i.supersetWithNext && idx < items.lastIndex) Text("Superset with ${items[idx + 1].exercise.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }
                         IconButton(enabled = idx > 0, onClick = { vm.move(idx, idx - 1) }) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
                         IconButton(enabled = idx < items.lastIndex, onClick = { vm.move(idx, idx + 1) }) { Icon(Icons.Filled.KeyboardArrowDown, "Move down") }
                     }
                     Row {
-                        TextButton(onClick = { editing = row.item }) { Text("Targets") }
+                        TextButton(onClick = { nav.navigate(RoutineExerciseEditRoute(row.item.id)) }) { Text("Sets & progression") }
                         TextButton(onClick = { vm.remove(row.item) }) { Text("Remove") }
                     }
                 }
@@ -123,39 +125,10 @@ fun RoutineEditScreen(nav: NavController, vm: RoutineEditViewModel = hiltViewMod
         confirmButton = { TextButton(onClick = { vm.delete { nav.popBackStack() } }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
     )
-    editing?.let { item -> TargetsDialog(item, { editing = null }) { vm.updateItem(it); editing = null } }
 }
 
 @Composable
 fun Spacer80() = androidx.compose.foundation.layout.Spacer(Modifier.padding(40.dp))
-
-@Composable
-private fun TargetsDialog(item: RoutineExercise, onDismiss: () -> Unit, onSave: (RoutineExercise) -> Unit) {
-    var sets by remember { mutableStateOf(item.targetSets.toString()) }
-    var min by remember { mutableStateOf(item.targetRepsMin.toString()) }
-    var max by remember { mutableStateOf(item.targetRepsMax.toString()) }
-    var rest by remember { mutableStateOf(item.restSeconds.toString()) }
-    val s = sets.toIntOrNull(); val a = min.toIntOrNull(); val b = max.toIntOrNull(); val rs = rest.toIntOrNull()
-    val valid = s != null && s in 1..20 && a != null && b != null && a in 1..100 && b >= a && rs != null && rs in 0..900
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Targets") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                IntField("Sets", sets) { sets = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IntField("Reps min", min, Modifier.weight(1f)) { min = it }
-                    IntField("Reps max", max, Modifier.weight(1f)) { max = it }
-                }
-                IntField("Rest (seconds)", rest) { rest = it }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = valid, onClick = { onSave(item.copy(targetSets = s!!, targetRepsMin = a!!, targetRepsMax = b!!, restSeconds = rs!!)) }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
 
 @Composable
 fun IntField(label: String, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {

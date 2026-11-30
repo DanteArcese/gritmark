@@ -51,6 +51,8 @@ class LiveWorkoutViewModel @Inject constructor(
     fun copyPrevious(s: WorkoutSet, prev: WorkoutSet) = viewModelScope.launch { repo.setWeightReps(s.id, prev.weightKg, prev.reps) }
     fun setExerciseNotes(we: WorkoutExercise, notes: String) = viewModelScope.launch { repo.setExerciseNotes(we.id, notes) }
     fun setExerciseRest(we: WorkoutExercise, rest: Int) = viewModelScope.launch { repo.setExerciseRest(we.id, rest) }
+    fun useLastWeights(we: WorkoutExercise) = viewModelScope.launch { repo.useLastWeights(we) }
+    fun applyDeload(we: WorkoutExercise) = viewModelScope.launch { repo.applyDeload(we) }
     fun deleteSet(s: WorkoutSet) = viewModelScope.launch { repo.deleteSet(s) }
     fun addSet(we: WorkoutExercise) = viewModelScope.launch { repo.addSet(we) }
     fun removeExercise(we: WorkoutExercise) = viewModelScope.launch { repo.removeWorkoutExercise(we) }

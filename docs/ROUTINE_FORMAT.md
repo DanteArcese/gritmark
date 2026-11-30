@@ -47,6 +47,34 @@ screen. You'll see a preview before anything is saved.
 | `exercises[].muscle` | no | Only used when creating a custom exercise: Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Full body |
 | `exercises[].equipment` | no | Barbell, Dumbbell, Machine, Cable, Bodyweight, Kettlebell, Band, Other. Also picks the right variant ("Dumbbell" → Dumbbell Row). |
 
+## Per-set targets, supersets and progression (optional)
+
+```json
+{
+  "routines": [
+    {
+      "name": "Lift A",
+      "exercises": [
+        { "name": "Back Squat",
+          "sets": [ { "reps": 5, "rir": "1-2" }, { "reps": 8, "percent": 87.5 }, { "reps": "8+", "percent": 87.5 } ],
+          "progression": "top set", "increment": "10 lb", "rest": "3:00" },
+        { "name": "Dumbbell Curl", "sets": 3, "reps": "10-12", "progression": "double", "superset": "A" },
+        { "name": "Triceps Pushdown", "sets": 3, "reps": "10-12", "progression": "double", "superset": "A" }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `sets` as a list | One entry per set: `reps` (`5`, `"6-8"`, `"8+"` = AMRAP), `rpe` (`"8-9"`) or `rir` (`"1-2"` ≈ RPE 8–9), `amrap` (true), `percent` of set 1 for back-offs (`87.5`) |
+| `progression` | `"double"` (add weight once every set reaches the top of its range), `"top set"` (add weight when set 1 hits its reps at or under its RPE, or an AMRAP beats its target by 3+; back-offs follow their percent), or `"none"` |
+| `increment` | Weight jump: a number in kg, or `"5 lb"` / `"2.5 kg"`. Default +5 kg / 10 lb for lower-body lifts, +2.5 kg / 5 lb otherwise |
+| `superset` | Consecutive exercises with the same label are done back-to-back; the rest timer runs after the last one |
+
+Files without these fields (version 1) work exactly as before.
+
 Also accepted: a bare list of routines, a single routine object, an exercise given as just a
 name string, and JSON wrapped in a ```` ```json ```` code block with text around it.
 

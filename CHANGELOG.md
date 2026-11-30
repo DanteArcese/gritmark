@@ -3,6 +3,16 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.8 — Lifting progression (#4)
+- Per-set targets: reps or range, RPE/RIR, AMRAP, back-offs as % of set 1 (preset: top set + 2
+  back-offs). The simple "3 × 8–12" form still works.
+- Progression per exercise: double progression or top set + back-offs, with increments
+  (default +5 kg/10 lb lower body, +2.5 kg/5 lb upper). The live workout pre-fills the suggested
+  weights and says why; "Use last time's weights" undoes it.
+- Supersets: no rest between linked exercises; the timer runs after the last one.
+- Deload offered after two sessions without progress (last weights, half the sets).
+- Routine JSON v2 (per-set targets, progression, increment, superset); v1 files still import.
+
 ## 0.7 — Training plans (#2)
 - Plans: a start date, a number of weeks and sessions on weekdays (every week, or specific
   weeks that replace that day's session of the same kind). One active plan at a time.

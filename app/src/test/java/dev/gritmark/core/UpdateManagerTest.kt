@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 class UpdateManagerTest {
     private val ctx = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).build()
-    private val updates = UpdateManager(ctx, SettingsRepository(ctx), WorkoutRepository(db, HealthConnectManager(ctx)), ActivityRepository(db, HealthConnectManager(ctx)))
+    private val updates = UpdateManager(ctx, SettingsRepository(ctx), WorkoutRepository(db, HealthConnectManager(ctx), dev.gritmark.core.settings.SettingsRepository(ctx)), ActivityRepository(db, HealthConnectManager(ctx)))
 
     private val release = """{"tag_name":"v0.6.99","draft":false,"prerelease":false,"html_url":"h","body":"",
         "assets":[{"name":"gritmark-0.6.99.apk","size":1,"browser_download_url":"https://x/gritmark-0.6.99.apk"}]}"""

@@ -12,6 +12,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 4 | activities, track_points, best_efforts |
 | 5 | planned_routes; activities.plannedRouteId |
 | 6 | training_plans, plan_sessions, plan_marks |
+| 7 | routine_set_targets; progression/superset columns on routine and workout exercises; set targets |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -29,10 +30,19 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 - **Workout**: id, startedAt, endedAt?, routineId?, name, notes. `endedAt == null` marks the one
   workout in progress; edits during a workout go straight to the database so nothing is lost if
   the app is killed.
+- **RoutineExercise** (v7 additions): supersetWithNext, progression (NONE, DOUBLE, TOP_SET),
+  incrementKg? (null = +5 kg/10 lb lower body, +2.5 kg/5 lb upper).
+- **RoutineSetTarget** (v7): routineExerciseId, setIndex, repsMin, repsMax, rpeMin?, rpeMax?, amrap,
+  percentOfFirst? — optional per-set targets; none = targetSets × targetRepsMin–Max.
 - **WorkoutExercise**: id, workoutId, exerciseId, sortOrder, notes, restSeconds (copied from the
-  routine so the rest timer can be tuned per workout)
+  routine so the rest timer can be tuned per workout); v7: supersetWithNext, suggestion (shown
+  reason), deloadSuggested, previousWeights (to undo a suggestion).
+- Progression rules are pure functions in `workout/data/Progression.kt`: increments are added
+  exactly; only %-of-set-1 back-offs are rounded to 2.5 kg / 5 lb. Deload is offered when the last
+  two sessions didn't beat the best estimated 1RM before them.
 - **WorkoutSet**: id, workoutExerciseId, setIndex, weightKg, reps, rpe?, isWarmup,
-  completedAt? (null = not ticked; unticked sets are dropped when the workout is finished)
+  completedAt? (null = not ticked; unticked sets are dropped when the workout is finished);
+  v7: targetLabel?, amrap
 - Derived (queries, not tables): estimated 1RM (Epley), PRs, volume per workout/week.
   See `workout/data/StrengthMath.kt`.
 - Exercises are seeded from `SeedExercises.kt` on first use (~107 entries). Health Connect

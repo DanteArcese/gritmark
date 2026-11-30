@@ -54,7 +54,7 @@ class PlanTransferTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).build()
         val hc = HealthConnectManager(ctx)
-        val workouts = WorkoutRepository(db, hc)
+        val workouts = WorkoutRepository(db, hc, dev.gritmark.core.settings.SettingsRepository(ctx))
         val repo = PlanRepository(db, workouts, ActivityRepository(db, hc))
         val res = repo.importPlan(PlanTransfer.parse(example).plan!!)
         assertTrue(res.unresolved.toString(), res.unresolved.isEmpty())

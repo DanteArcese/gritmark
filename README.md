@@ -35,6 +35,8 @@ No account. No server. No ads.
 - 📋 **Routines** – reorderable exercises with sets × rep range and rest targets; import/export as
   JSON ([format](docs/ROUTINE_FORMAT.md)) — even from an AI assistant via Share → Gritmark
 - ✍️ **Live workouts** – last time's numbers next to every set, warm-up flag, RPE and notes
+- 📈 **Progression** – per-set targets (top set + back-offs, AMRAP, RPE), supersets, suggested
+  weights with the reason, and deload prompts
 - ⏱️ **Rest timer** – counts down in a notification and buzzes with the screen off
 - 🗓️ **Training plans** – multi-week programs by weekday; Today shows the session to do, the
   week view shows what's done or missed ([format](docs/PLAN_FORMAT.md))

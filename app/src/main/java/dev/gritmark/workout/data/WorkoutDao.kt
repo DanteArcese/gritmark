@@ -52,6 +52,12 @@ interface RoutineDao {
     @Update suspend fun update(r: Routine)
     @Delete suspend fun delete(r: Routine)
     @Insert suspend fun insertItem(i: RoutineExercise): Long
+    @Query("SELECT * FROM routine_exercises WHERE id = :id") suspend fun item(id: Long): RoutineExercise?
+    @Transaction @Query("SELECT * FROM routine_exercises WHERE id = :id") fun observeItem(id: Long): Flow<RoutineExerciseWithExercise?>
+    @Transaction @Query("SELECT * FROM routine_exercises WHERE routineId = :routineId ORDER BY sortOrder") suspend fun itemsFull(routineId: Long): List<RoutineExerciseWithExercise>
+    @Query("SELECT * FROM routine_set_targets WHERE routineExerciseId = :itemId ORDER BY setIndex") suspend fun setTargets(itemId: Long): List<RoutineSetTarget>
+    @Query("DELETE FROM routine_set_targets WHERE routineExerciseId = :itemId") suspend fun clearSetTargets(itemId: Long)
+    @Insert suspend fun insertSetTargets(t: List<RoutineSetTarget>)
     @Update suspend fun updateItems(i: List<RoutineExercise>)
     @Delete suspend fun deleteItem(i: RoutineExercise)
 }
@@ -140,6 +146,7 @@ interface WorkoutDao {
     @Query("UPDATE workout_sets SET weightKg = :kg, reps = :reps WHERE id = :id") suspend fun setWeightReps(id: Long, kg: Double, reps: Int)
     @Query("UPDATE workout_exercises SET notes = :notes WHERE id = :id") suspend fun setExerciseNotes(id: Long, notes: String)
     @Query("UPDATE workout_exercises SET restSeconds = :rest WHERE id = :id") suspend fun setExerciseRest(id: Long, rest: Int)
+    @Query("UPDATE workout_exercises SET suggestion = :text, deloadSuggested = :deload WHERE id = :id") suspend fun setSuggestion(id: Long, text: String, deload: Boolean)
     @Query("UPDATE workouts SET notes = :notes WHERE id = :id") suspend fun setWorkoutNotes(id: Long, notes: String)
     @Query("UPDATE workouts SET name = :name WHERE id = :id") suspend fun setWorkoutName(id: Long, name: String)
     @Delete suspend fun deleteSet(s: WorkoutSet)

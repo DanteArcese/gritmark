@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -116,8 +116,11 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
             Modifier.fillMaxSize().padding(p).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(blocks, key = { it.item.id }) { block ->
-                ExerciseBlock(block, previous[block.exercise.id].orEmpty(), settings.unitSystem, vm)
+            itemsIndexed(blocks, key = { _, b -> b.item.id }) { i, block ->
+                // In a superset, rest only after the last exercise of the run.
+                val next = blocks.getOrNull(i + 1)?.takeIf { block.item.supersetWithNext }
+                val inSuperset = next != null || blocks.getOrNull(i - 1)?.item?.supersetWithNext == true
+                ExerciseBlock(block, previous[block.exercise.id].orEmpty(), settings.unitSystem, vm, supersetNext = next?.exercise?.name, inSuperset = inSuperset)
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,7 +168,10 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
 }
 
 @Composable
-private fun ExerciseBlock(block: WorkoutExerciseWithSets, previous: List<WorkoutSet>, units: UnitSystem, vm: LiveWorkoutViewModel) {
+private fun ExerciseBlock(
+    block: WorkoutExerciseWithSets, previous: List<WorkoutSet>, units: UnitSystem, vm: LiveWorkoutViewModel,
+    supersetNext: String? = null, inSuperset: Boolean = false,
+) {
     var menu by remember { mutableStateOf(false) }
     var editRest by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(block.item.notes.isNotBlank()) }
@@ -184,6 +190,20 @@ private fun ExerciseBlock(block: WorkoutExerciseWithSets, previous: List<Workout
                     }
                 }
             }
+            if (inSuperset) Text(
+                if (supersetNext != null) "Superset → next: $supersetNext (no rest)" else "Superset · rest after this one",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary,
+            )
+            if (block.item.suggestion.isNotBlank() || block.item.deloadSuggested) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    if (block.item.suggestion.isNotBlank()) Text(block.item.suggestion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+                    if (block.item.deloadSuggested) Text("No progress in the last 2 sessions. A lighter day can help: last time's weights, half the sets.", style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        if (block.item.suggestion.startsWith("+") && block.item.previousWeights.isNotBlank()) TextButton(onClick = { vm.useLastWeights(block.item) }) { Text("Use last time's weights") }
+                        if (block.item.deloadSuggested) TextButton(onClick = { vm.applyDeload(block.item) }) { Text("Deload today") }
+                    }
+                }
+            }
             if (showNotes) {
                 var notes by remember(block.item.id) { mutableStateOf(block.item.notes) }
                 OutlinedTextField(notes, { notes = it; vm.setExerciseNotes(block.item, it) }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
@@ -196,7 +216,7 @@ private fun ExerciseBlock(block: WorkoutExerciseWithSets, previous: List<Workout
             block.sets.forEach { s ->
                 val label = if (s.isWarmup) "W" else (++workNo).toString()
                 val prev = if (s.isWarmup) null else prevWork.getOrNull(workNo - 1)
-                SetRow(s, label, prev, units, block.item.restSeconds, vm)
+                SetRow(s, label, prev, units, if (supersetNext != null) 0 else block.item.restSeconds, vm)
             }
             TextButton(onClick = { vm.addSet(block.item) }) { Icon(Icons.Filled.Add, null); Text("Add set") }
         }
@@ -236,7 +256,8 @@ private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitS
             }
         }
         Text(
-            prev?.let { "${Format.number(Units.weightFromKg(it.weightKg, units))} × ${it.reps}" } ?: "—",
+            (prev?.let { "${Format.number(Units.weightFromKg(it.weightKg, units))} × ${it.reps}" } ?: "—") +
+                (s.targetLabel?.let { "\n→ $it" } ?: ""),
             Modifier.weight(1.6f).clickable(enabled = prev != null && !done) {
                 prev ?: return@clickable
                 weightText = Format.number(Units.weightFromKg(prev.weightKg, units), 2); repsText = prev.reps.toString()

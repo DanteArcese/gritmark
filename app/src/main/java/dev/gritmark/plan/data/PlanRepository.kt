@@ -113,7 +113,7 @@ class PlanRepository @Inject constructor(
         val sessions = dao.sessions(planId)
         val routines = workouts.observeRoutines().first().associateBy { it.id }
         val used = sessions.mapNotNull { it.routineId }.distinct().mapNotNull { routines[it] }
-        val routineJson = used.map { it to workouts.observeRoutineItems(it.id).first() }
+        val routineJson = used.map { it to workouts.routineItemsFull(it.id) }
         return PlanTransfer.export(plan, sessions, routines.mapValues { it.value.name }, routineJson)
     }
 }

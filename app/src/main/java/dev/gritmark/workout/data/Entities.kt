@@ -1,5 +1,6 @@
 package dev.gritmark.workout.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -43,7 +44,32 @@ data class RoutineExercise(
     val targetRepsMin: Int = 8,
     val targetRepsMax: Int = 12,
     val restSeconds: Int = 90,
+    /** Done back-to-back with the next exercise; rest comes after the last one in the run (v7). */
+    @ColumnInfo(defaultValue = "0") val supersetWithNext: Boolean = false,
+    @ColumnInfo(defaultValue = "NONE") val progression: ProgressionRule = ProgressionRule.NONE,
+    /** Weight jump in kg; null = default for the lift (lower/upper body) in the user's units. */
+    val incrementKg: Double? = null,
 )
+
+/** Optional per-set targets for a routine exercise; when absent, sets × rep range applies (v7). */
+@Entity(
+    tableName = "routine_set_targets",
+    foreignKeys = [ForeignKey(RoutineExercise::class, ["id"], ["routineExerciseId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("routineExerciseId")],
+)
+data class RoutineSetTarget(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val routineExerciseId: Long,
+    val setIndex: Int,
+    val repsMin: Int,
+    val repsMax: Int,
+    val rpeMin: Double? = null,
+    val rpeMax: Double? = null,
+    val amrap: Boolean = false,
+    val percentOfFirst: Double? = null,
+) {
+    fun toTarget() = SetTarget(repsMin, repsMax, rpeMin, rpeMax, amrap, percentOfFirst)
+}
 
 /** A workout with [endedAt] == null is the one in progress (at most one). */
 @Entity(tableName = "workouts", indices = [Index("startedAt")])
@@ -71,6 +97,14 @@ data class WorkoutExercise(
     val sortOrder: Int,
     val notes: String = "",
     val restSeconds: Int = 90,
+    /** Copied from the routine when started (v7). */
+    @ColumnInfo(defaultValue = "0") val supersetWithNext: Boolean = false,
+    /** Progression advice shown under the exercise, e.g. "+2.5 kg: you hit 12, 12, 12". */
+    @ColumnInfo(defaultValue = "") val suggestion: String = "",
+    /** Two sessions without progress: offer a deload. */
+    @ColumnInfo(defaultValue = "0") val deloadSuggested: Boolean = false,
+    /** Last time's weights, so a suggestion can be undone ("kg,kg,kg"). */
+    @ColumnInfo(defaultValue = "") val previousWeights: String = "",
 )
 
 @Entity(
@@ -88,12 +122,18 @@ data class WorkoutSet(
     val isWarmup: Boolean = false,
     /** Null until the set is ticked off. */
     val completedAt: Long? = null,
+    /** Target from the routine, e.g. "5 @8–9" or "8+ · 88%" (v7). */
+    val targetLabel: String? = null,
+    @ColumnInfo(defaultValue = "0") val amrap: Boolean = false,
 )
 
 data class RoutineExerciseWithExercise(
     @Embedded val item: RoutineExercise,
     @Relation(parentColumn = "exerciseId", entityColumn = "id") val exercise: Exercise,
-)
+    @Relation(parentColumn = "id", entityColumn = "routineExerciseId") val setTargets: List<RoutineSetTarget> = emptyList(),
+) {
+    val targets: List<SetTarget> get() = Progression.targets(item.targetSets, item.targetRepsMin, item.targetRepsMax, setTargets.sortedBy { it.setIndex }.map { it.toTarget() })
+}
 
 data class WorkoutExerciseWithSets(
     @Embedded val item: WorkoutExercise,

@@ -67,7 +67,7 @@ class RoutineTransferTest {
     @Test fun importExportRoundTrip() = runTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).allowMainThreadQueries().build()
-        val repo = WorkoutRepository(db, HealthConnectManager(ctx))
+        val repo = WorkoutRepository(db, HealthConnectManager(ctx), dev.gritmark.core.settings.SettingsRepository(ctx))
         val plan = RoutineTransfer.parse(doc!!).routines
         assertEquals(setOf("Sled Push"), repo.unmatchedExercises(plan))
         val res = repo.importRoutines(plan)

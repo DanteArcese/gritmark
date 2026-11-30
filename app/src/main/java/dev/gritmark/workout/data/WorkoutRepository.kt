@@ -3,6 +3,9 @@ package dev.gritmark.workout.data
 import androidx.room.withTransaction
 import dev.gritmark.core.data.GritmarkDatabase
 import dev.gritmark.core.health.HealthConnectManager
+import dev.gritmark.core.settings.SettingsRepository
+import dev.gritmark.core.units.Format
+import dev.gritmark.core.units.UnitSystem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -14,6 +17,7 @@ import javax.inject.Singleton
 class WorkoutRepository @Inject constructor(
     private val db: GritmarkDatabase,
     private val health: HealthConnectManager,
+    private val settings: SettingsRepository,
 ) {
     private val exercises = db.exerciseDao()
     private val routines = db.routineDao()
@@ -47,6 +51,17 @@ class WorkoutRepository @Inject constructor(
         routines.insertItem(RoutineExercise(routineId = routineId, exerciseId = exerciseId, sortOrder = order))
     }
     suspend fun updateRoutineItem(i: RoutineExercise) = routines.updateItems(listOf(i))
+    fun observeRoutineItem(id: Long) = routines.observeItem(id)
+    suspend fun routineItemsFull(routineId: Long) = routines.itemsFull(routineId)
+
+    /** Saves a routine exercise and its per-set targets (empty = simple sets × range). */
+    suspend fun saveRoutineItem(i: RoutineExercise, perSet: List<SetTarget>) = db.withTransaction {
+        routines.updateItems(listOf(i))
+        routines.clearSetTargets(i.id)
+        routines.insertSetTargets(perSet.mapIndexed { idx, t ->
+            RoutineSetTarget(routineExerciseId = i.id, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst)
+        })
+    }
     suspend fun removeRoutineItem(i: RoutineExercise) = db.withTransaction {
         routines.deleteItem(i)
         routines.updateItems(routines.items(i.routineId).mapIndexed { idx, it -> it.copy(sortOrder = idx) })
@@ -70,14 +85,20 @@ class WorkoutRepository @Inject constructor(
         plan.forEach { r ->
             val rid = routines.insert(Routine(name = r.name, notes = r.notes, sortOrder = routines.nextSortOrder()))
             r.exercises.forEachIndexed { i, pe ->
+                val next = r.exercises.getOrNull(i + 1)
                 val ex = ExerciseMatcher.match(pe.name, pe.equipment, library) ?: run {
                     val e = Exercise(name = pe.name.trim(), primaryMuscle = pe.muscle ?: "Full body", equipment = pe.equipment ?: "Other", isCustom = true)
                     e.copy(id = exercises.insert(e)).also { library += it; created += it.name }
                 }
-                routines.insertItem(RoutineExercise(
+                val itemId = routines.insertItem(RoutineExercise(
                     routineId = rid, exerciseId = ex.id, sortOrder = i, targetSets = pe.sets,
                     targetRepsMin = pe.repsMin, targetRepsMax = pe.repsMax, restSeconds = pe.restSeconds,
+                    supersetWithNext = pe.superset != null && next?.superset == pe.superset,
+                    progression = pe.progression, incrementKg = pe.incrementKg,
                 ))
+                if (pe.perSet.isNotEmpty()) routines.insertSetTargets(pe.perSet.mapIndexed { idx, t ->
+                    RoutineSetTarget(routineExerciseId = itemId, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst)
+                })
                 count++
             }
         }
@@ -93,7 +114,7 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun exportRoutines(): String {
         val all = routines.observeAll().first()
-        return RoutineTransfer.export(all.map { it to routines.observeItems(it.id).first() })
+        return RoutineTransfer.export(all.map { it to routines.itemsFull(it.id) })
     }
 
     // Workouts
@@ -106,24 +127,61 @@ class WorkoutRepository @Inject constructor(
         workouts.active()?.let { return@withTransaction it.id }
         val routine = routineId?.let { routines.get(it) }
         val id = workouts.insert(Workout(startedAt = now, routineId = routine?.id, name = routine?.name ?: "Workout"))
-        routine?.let { r ->
-            routines.items(r.id).forEach { item ->
-                addExerciseInternal(id, item.exerciseId, item.targetSets, item.targetRepsMin, item.restSeconds)
-            }
-        }
+        val units = settings.settings.first().unitSystem
+        routine?.let { r -> routines.itemsFull(r.id).forEach { item -> addFromRoutine(id, item, units) } }
         id
     }
 
     suspend fun addExercise(workoutId: Long, exerciseId: Long) = db.withTransaction {
-        addExerciseInternal(workoutId, exerciseId, null, null, 90)
+        val weId = workouts.insertExercise(
+            WorkoutExercise(workoutId = workoutId, exerciseId = exerciseId, sortOrder = workouts.nextExerciseOrder(workoutId))
+        )
+        val prefill = Prefill.fromLast(workouts.lastSets(exerciseId), null, null)
+        workouts.insertSets(prefill.mapIndexed { i, (w, r) -> WorkoutSet(workoutExerciseId = weId, setIndex = i, weightKg = w, reps = r) })
     }
 
-    private suspend fun addExerciseInternal(workoutId: Long, exerciseId: Long, targetSets: Int?, targetReps: Int?, rest: Int) {
+    /** Sets from the routine's targets, pre-filled by its progression rule; notes why and checks for a stall. */
+    private suspend fun addFromRoutine(workoutId: Long, item: RoutineExerciseWithExercise, units: UnitSystem) {
+        val imperial = units == UnitSystem.IMPERIAL
+        val targets = item.targets
+        val last = workouts.lastSets(item.exercise.id).filter { !it.isWarmup }.map { DoneSet(it.weightKg, it.reps, it.rpe) }
+        val increment = item.item.incrementKg ?: Progression.defaultIncrementKg(item.exercise, imperial)
+        val step = if (imperial) 5 * Progression.LB else 2.5
+        val suggestion = Progression.suggest(item.item.progression, targets, last, increment, step) { Format.weight(it, units) }
+        val sessions = PersonalRecordCalculator.sessions(workouts.observeExerciseHistory(item.exercise.id).first())
+        val stalled = item.item.progression != ProgressionRule.NONE && Progression.shouldDeload(sessions.map { it.best1RmKg })
         val weId = workouts.insertExercise(
-            WorkoutExercise(workoutId = workoutId, exerciseId = exerciseId, sortOrder = workouts.nextExerciseOrder(workoutId), restSeconds = rest)
+            WorkoutExercise(
+                workoutId = workoutId, exerciseId = item.exercise.id, sortOrder = workouts.nextExerciseOrder(workoutId),
+                restSeconds = item.item.restSeconds, supersetWithNext = item.item.supersetWithNext,
+                suggestion = suggestion.reason.orEmpty(), deloadSuggested = stalled,
+                previousWeights = targets.indices.joinToString(",") { i -> (last.getOrNull(i) ?: last.lastOrNull())?.weightKg?.toString() ?: "" },
+            )
         )
-        val prefill = Prefill.fromLast(workouts.lastSets(exerciseId), targetSets, targetReps)
-        workouts.insertSets(prefill.mapIndexed { i, (w, r) -> WorkoutSet(workoutExerciseId = weId, setIndex = i, weightKg = w, reps = r) })
+        workouts.insertSets(targets.mapIndexed { i, t ->
+            val (kg, reps) = suggestion.sets[i]
+            WorkoutSet(workoutExerciseId = weId, setIndex = i, weightKg = kg, reps = reps, targetLabel = t.label, amrap = t.amrap)
+        })
+    }
+
+    /** Puts last time's weights back (ignore the suggestion). */
+    suspend fun useLastWeights(we: WorkoutExercise) = db.withTransaction {
+        val prev = we.previousWeights.split(",").map { it.toDoubleOrNull() }
+        workouts.sets(we.id).filter { !it.isWarmup && it.completedAt == null }.forEachIndexed { i, set ->
+            prev.getOrNull(i)?.let { workouts.setWeight(set.id, it) }
+        }
+        workouts.setSuggestion(we.id, "Using last time's weights", we.deloadSuggested)
+    }
+
+    /** Deload: same weights as last time, half the working sets. */
+    suspend fun applyDeload(we: WorkoutExercise) = db.withTransaction {
+        val prev = we.previousWeights.split(",").map { it.toDoubleOrNull() }
+        val working = workouts.sets(we.id).filter { !it.isWarmup && it.completedAt == null }
+        val keep = Progression.deloadSetCount(working.size)
+        working.forEachIndexed { i, set ->
+            if (i >= keep) workouts.deleteSet(set) else prev.getOrNull(i)?.let { workouts.setWeight(set.id, it) }
+        }
+        workouts.setSuggestion(we.id, "Deload: last time's weights, $keep set${if (keep == 1) "" else "s"}", false)
     }
 
     /** Last finished sets for an exercise ("previous" column). */
