@@ -20,4 +20,5 @@ object DatabaseModule {
             .build()
 
     @Provides fun bodyWeightDao(db: GritmarkDatabase) = db.bodyWeightDao()
+    @Provides fun bodyMeasurementDao(db: GritmarkDatabase) = db.bodyMeasurementDao()
 }

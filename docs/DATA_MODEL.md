@@ -15,6 +15,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 7 | routine_set_targets; progression/superset columns on routine and workout exercises; set targets |
 | 8 | activities.isRace (race / time trial flag) |
 | 9 | run_workouts; activities.workoutJson, activities.workoutSkips |
+| 10 | body_measurements |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -25,6 +26,17 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   (10 %/day, gap-aware) in `progress/ProgressMath.kt`.
 - Energy burn on Today is an estimate: ~24 kcal/kg/day resting + activity (per-kg-per-km for foot
   sports, METs for rides and strength).
+
+## Body measurements (v10)
+- **BodyMeasurement**: id, timestamp, waistM?, neckM?, hipsM?, chestM?, armM?, thighM? (meters),
+  bodyFatPct?, note, healthConnectId? (unique; set for body-fat readings imported from Health
+  Connect). Shown in cm or inches.
+- Body fat shown is the logged value, else the U.S. Navy estimate (`core/body/Measurements.kt`,
+  `NavyBodyFat`) from height and sex in settings plus that entry's neck, waist (and hips for
+  women): men 495 / (1.0324 − 0.19077·log10(waist − neck) + 0.15456·log10(height)) − 450;
+  women 495 / (1.29579 − 0.35004·log10(waist + hips − neck) + 0.22100·log10(height)) − 450, in cm.
+- Logged body fat is written to Health Connect as a BodyFatRecord with clientRecordId
+  `bodyfat-<id>` (edits update it); readings from other apps are imported once by record id.
 
 ## Strength training
 - **Exercise**: id, name, primaryMuscle, secondaryMuscles (list), equipment, isCustom, archived

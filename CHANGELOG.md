@@ -3,6 +3,15 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.13 — Body measurements (#7)
+- Log waist, neck, hips, chest, arm, thigh and body fat on any date (cm or inches); edit and
+  delete entries.
+- Progress → Weight vs. waist: weight trend and waist side by side over 12 weeks, the 4-week
+  change and a plain verdict ("waist down while weight holds").
+- Body-fat estimate from the U.S. Navy tape method once height and sex are set.
+- Health Connect: logged body fat is written (edits update it, no duplicates); readings from
+  other apps can be imported. Both need the body-fat permission.
+
 ## 0.12 — Import lifting history (#8)
 - Train → ⋮ → Import history: Strong, Hevy and a generic CSV (`docs/HISTORY_IMPORT.md`).
 - Preview with workouts, sets, date range and exercise matching; map unmatched names to a

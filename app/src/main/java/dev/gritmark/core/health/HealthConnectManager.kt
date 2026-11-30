@@ -18,6 +18,8 @@ import dev.gritmark.activity.track.ActivityType
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import dev.gritmark.nutrition.data.Meal
@@ -54,6 +56,9 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         // Read: import runs/rides recorded by watches and other apps.
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(DistanceRecord::class),
+        // Body fat (opt-in: grant or deny it on the Health Connect screen).
+        HealthPermission.getWritePermission(BodyFatRecord::class),
+        HealthPermission.getReadPermission(BodyFatRecord::class),
     )
 
     private val _granted = MutableStateFlow<Set<String>>(emptySet())
@@ -261,6 +266,32 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     }
 
     suspend fun deleteWeight(id: Long) = deleteByClientId(WeightRecord::class, "weight-$id")
+
+    /** Same clientRecordId per measurement, so editing it updates the record instead of adding one. */
+    suspend fun writeBodyFat(id: Long, at: Long, pct: Double) {
+        if (!can(HealthPermission.getWritePermission(BodyFatRecord::class))) return
+        guarded("body fat") { c ->
+            val t = Instant.ofEpochMilli(at)
+            c.insertRecords(listOf(BodyFatRecord(time = t, zoneOffset = ZoneId.systemDefault().rules.getOffset(t), percentage = Percentage(pct), metadata = Metadata.manualEntry("bodyfat-$id", System.currentTimeMillis()))))
+        }
+    }
+
+    suspend fun deleteBodyFat(id: Long) = deleteByClientId(BodyFatRecord::class, "bodyfat-$id")
+
+    /** Body-fat readings from other apps (scales, watches), as measurements. */
+    suspend fun readBodyFat(days: Long): List<dev.gritmark.core.body.BodyMeasurement> {
+        if (!can(HealthPermission.getReadPermission(BodyFatRecord::class))) return emptyList()
+        val c = client() ?: return emptyList()
+        return try {
+            val now = Instant.now()
+            c.readRecords(ReadRecordsRequest(BodyFatRecord::class, TimeRangeFilter.between(now.minus(java.time.Duration.ofDays(days)), now))).records
+                .filter { it.metadata.dataOrigin.packageName != context.packageName }
+                .map { dev.gritmark.core.body.BodyMeasurement(timestamp = it.time.toEpochMilli(), bodyFatPct = it.percentage.value, healthConnectId = it.metadata.id) }
+        } catch (e: Exception) {
+            if (BuildConfig.DEBUG) Log.w("HealthConnect", "read failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
 
     suspend fun deleteStrengthWorkout(workoutId: Long) = deleteByClientId(ExerciseSessionRecord::class, "workout-$workoutId")
 

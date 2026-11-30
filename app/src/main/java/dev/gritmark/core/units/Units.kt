@@ -30,6 +30,10 @@ object Units {
         if (system == UnitSystem.METRIC) kg else kgToLb(kg)
 
     fun weightUnit(system: UnitSystem) = if (system == UnitSystem.METRIC) "kg" else "lb"
+    /** Body measurements and height: cm or inches. */
+    fun bodyLengthUnit(system: UnitSystem) = if (system == UnitSystem.METRIC) "cm" else "in"
+    fun bodyLengthFromMeters(m: Double, system: UnitSystem) = if (system == UnitSystem.METRIC) m * 100 else m / 0.0254
+    fun bodyLengthToMeters(v: Double, system: UnitSystem) = if (system == UnitSystem.METRIC) v / 100 else v * 0.0254
     fun distanceUnit(system: UnitSystem) = if (system == UnitSystem.METRIC) "km" else "mi"
     fun elevationUnit(system: UnitSystem) = if (system == UnitSystem.METRIC) "m" else "ft"
     fun speedUnit(system: UnitSystem) = if (system == UnitSystem.METRIC) "km/h" else "mph"
@@ -64,6 +68,9 @@ object Format {
 
     fun distance(m: Double, system: UnitSystem) =
         "${String.format(Locale.US, "%.2f", Units.distanceFromMeters(m, system))} ${Units.distanceUnit(system)}"
+
+    fun bodyLength(m: Double, system: UnitSystem) =
+        "${number(Units.bodyLengthFromMeters(m, system))} ${Units.bodyLengthUnit(system)}"
 
     fun elevation(m: Double, system: UnitSystem) =
         "${Units.elevationFromMeters(m, system).roundToInt()} ${Units.elevationUnit(system)}"

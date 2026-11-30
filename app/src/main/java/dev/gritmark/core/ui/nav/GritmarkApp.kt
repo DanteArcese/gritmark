@@ -100,6 +100,8 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             composable<MoveRoute> { MoveScreen(nav, openSettings) }
             composable<EatRoute> { EatScreen(nav, openSettings) }
             composable<ProgressRoute> { ProgressScreen(nav, openSettings) }
+            composable<dev.gritmark.progress.MeasurementsRoute> { dev.gritmark.progress.MeasurementsScreen(nav) }
+            composable<dev.gritmark.progress.MeasurementEditRoute> { dev.gritmark.progress.MeasurementEditScreen(nav) }
             composable<SettingsRoute> {
                 SettingsScreen(
                     onBack = { nav.popBackStack() },

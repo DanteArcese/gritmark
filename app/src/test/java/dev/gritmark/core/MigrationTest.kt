@@ -46,4 +46,14 @@ class MigrationTest {
             db.execSQL("INSERT INTO run_workouts (name, steps, createdAt) VALUES ('Intervals', '{}', 1)")
         }
     }
+
+    @Test fun v9ToV10AddsMeasurements() {
+        helper.createDatabase("$dbName-9", 9).use { db ->
+            db.execSQL("INSERT INTO body_weight (id, timestamp, weightKg, note) VALUES (1, 1000, 81.5, NULL)")
+        }
+        helper.runMigrationsAndValidate("$dbName-9", 10, true).use { db ->
+            db.execSQL("INSERT INTO body_measurements (timestamp, waistM, note) VALUES (2000, 0.9, '')")
+            db.query("SELECT COUNT(*) FROM body_weight").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        }
+    }
 }

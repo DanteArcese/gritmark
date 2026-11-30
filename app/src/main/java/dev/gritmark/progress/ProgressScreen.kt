@@ -70,7 +70,9 @@ class ProgressViewModel @Inject constructor(
     private val nutrition: NutritionRepository,
     settings: SettingsRepository,
     val links: dev.gritmark.core.remind.ReminderLinks,
+    measurements: dev.gritmark.core.body.MeasurementRepository,
 ) : ViewModel() {
+    val measurements = measurements.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val today = LocalDate.now()
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     val weights = body.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -150,6 +152,10 @@ fun ProgressScreen(nav: androidx.navigation.NavController, onSettings: () -> Uni
                         }
                     }
                 }
+            }
+            item {
+                val ms by vm.measurements.collectAsStateWithLifecycle()
+                RecompCard(ms, weights, s) { nav.navigate(MeasurementsRoute) }
             }
             item {
                 SectionCard("Weekly training volume (${Units.weightUnit(u)})") {

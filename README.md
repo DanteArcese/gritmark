@@ -66,7 +66,8 @@ No account. No server. No ads.
 **Progress**
 - 🔥 **Today** – calories in vs. estimated burn, today's training, weekly goals and streaks
 - ⚖️ **Body weight** – trend line that ignores day-to-day noise
-- 🔄 **Health Connect** – shares workouts, routes, nutrition and weight with other apps
+- 📏 **Measurements** – waist and more, weight vs. waist for recomps, Navy body-fat estimate
+- 🔄 **Health Connect** – shares workouts, routes, nutrition, weight and body fat with other apps
 - 💾 **Backup** – the whole app in one file, restore on any phone
 
 ## Download

@@ -59,8 +59,10 @@ import dev.gritmark.workout.data.WorkoutSet
         dev.gritmark.workout.data.RoutineSetTarget::class,
         // Structured runs (v9)
         dev.gritmark.activity.workout.RunWorkout::class,
+        // Body measurements (v10)
+        dev.gritmark.core.body.BodyMeasurement::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -71,11 +73,13 @@ import dev.gritmark.workout.data.WorkoutSet
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 @TypeConverters(Converters::class)
 abstract class GritmarkDatabase : RoomDatabase() {
     abstract fun bodyWeightDao(): BodyWeightDao
+    abstract fun bodyMeasurementDao(): dev.gritmark.core.body.BodyMeasurementDao
     abstract fun exerciseDao(): ExerciseDao
     abstract fun routineDao(): RoutineDao
     abstract fun workoutDao(): WorkoutDao
