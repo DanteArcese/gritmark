@@ -69,7 +69,9 @@ class UpdateManager @Inject constructor(
     suspend fun check(): ReleaseInfo? = lock.withLock {
         _state.value = UpdateState.Checking
         try {
-            val body = get("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest", json = true)
+            // Network must never run on the main thread (Android throws NetworkOnMainThreadException;
+            // that was the "Couldn't reach GitHub" from Settings → Check now).
+            val body = withContext(Dispatchers.IO) { fetch("https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest", true) }
             val latest = ReleaseParser.parseLatest(body)
             settings.setLastUpdateCheck(System.currentTimeMillis())
             if (latest != null && latest.buildNumber > BuildConfig.BUILD_NUMBER) {
@@ -78,7 +80,7 @@ class UpdateManager @Inject constructor(
                 _state.value = UpdateState.UpToDate(latest?.tag); null
             }
         } catch (e: Exception) {
-            _state.value = UpdateState.Failed(e.message ?: "Couldn't reach GitHub")
+            _state.value = UpdateState.Failed(describe(e, "api.github.com"))
             null
         }
     }
@@ -112,17 +114,18 @@ class UpdateManager @Inject constructor(
         try {
             val apk = download(release)
             _state.value = UpdateState.Installing(release)
-            commit(apk, interactive)
+            withContext(Dispatchers.IO) { commit(apk, interactive) } // copies ~30 MB: keep it off the UI thread
         } catch (e: Exception) {
-            _state.value = UpdateState.Failed(e.message ?: "Update failed")
-            if (!interactive) notifyFailure(e.message)
+            val msg = describe(e, "github.com")
+            _state.value = UpdateState.Failed(msg)
+            if (!interactive) notifyFailure(msg)
         }
     }
 
     private suspend fun download(r: ReleaseInfo): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val file = File(dir, r.apkName)
-        val expected = r.sha256Url?.let { ReleaseParser.parseSha256(get(it, json = false)) }
+        val expected = r.sha256Url?.let { ReleaseParser.parseSha256(fetch(it, false)) }
         http.newCall(Request.Builder().url(r.apkUrl).header("User-Agent", UA).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("Download failed (${resp.code})")
             val total = resp.body.contentLength().takeIf { it > 0 } ?: r.apkSize
@@ -165,6 +168,9 @@ class UpdateManager @Inject constructor(
 
     internal fun onInstallFailed(message: String?) { _state.value = UpdateState.Failed(message ?: "Install failed") }
 
+    /** Fetches a URL as text. Replaceable in tests. Always call from a background thread. */
+    internal var fetch: (url: String, json: Boolean) -> String = ::get
+
     private fun get(url: String, json: Boolean): String {
         val req = Request.Builder().url(url).header("User-Agent", UA)
             .apply { if (json) header("Accept", "application/vnd.github+json") }.build()
@@ -173,6 +179,14 @@ class UpdateManager @Inject constructor(
             if (!r.isSuccessful) throw IOException("GitHub error ${r.code}")
             return r.body.string()
         }
+    }
+
+    /** A message a person can act on, never just "failed". */
+    private fun describe(e: Exception, host: String): String = when (e) {
+        is java.net.UnknownHostException -> "Can't find $host. Check that you're online; a VPN, Private DNS or ad blocker may be blocking it."
+        is java.net.SocketTimeoutException -> "$host didn't answer in time. Try again in a moment."
+        is javax.net.ssl.SSLException -> "Secure connection to $host failed. Check the phone's date and time."
+        else -> e.message?.takeIf { it.isNotBlank() } ?: "${e.javaClass.simpleName} while talking to $host"
     }
 
     @SuppressLint("MissingPermission") // guarded by canNotify()

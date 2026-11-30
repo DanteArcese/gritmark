@@ -11,6 +11,9 @@ Gritmark is released continuously: every push to `main` becomes a GitHub Release
 - Fixed: barcode scanner crashing when it read a code or when leaving the screen.
 - Clearer errors when food search can't reach USDA.
 - Send feedback from Settings → a pre-filled GitHub issue; crash reports offered on Today.
+- Fixed: Settings → Updates → Check now always said "Couldn't reach GitHub" (the request ran on
+  the main thread). Installing an update no longer blocks the screen. Update errors now say
+  what went wrong.
 
 ## 0.6 — In-app updates
 - Automatic updates from GitHub Releases (**Settings → Updates**), with checksum verification;
