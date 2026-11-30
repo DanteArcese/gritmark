@@ -186,6 +186,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 }
             }
             item { BatteryCard() }
+            item { dev.gritmark.activity.goal.RunningGoalCard(nav, showPrompt = true, withChart = false) }
             val finished = list
             if (finished != null && finished.isNotEmpty()) {
                 item { TotalsCard(finished, s.unitSystem) }

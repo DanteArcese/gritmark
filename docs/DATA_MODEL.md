@@ -13,10 +13,13 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 5 | planned_routes; activities.plannedRouteId |
 | 6 | training_plans, plan_sessions, plan_marks |
 | 7 | routine_set_targets; progression/superset columns on routine and workout exercises; set targets |
+| 8 | activities.isRace (race / time trial flag) |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
-  weigh-in), theme, weekly session goal, weekly distance goal.
+  weigh-in), theme, weekly session goal, weekly distance goal, running goal (distance key,
+  target seconds, race date). Running maths (Riegel prediction, training-pace zones as
+  multiples of 5K pace) in `activity/goal/RunningMath.kt`.
 - **BodyWeightEntry**: id, timestamp, weightKg, note. Trend line = exponential smoothing
   (10 %/day, gap-aware) in `progress/ProgressMath.kt`.
 - Energy burn on Today is an estimate: ~24 kcal/kg/day resting + activity (per-kg-per-km for foot

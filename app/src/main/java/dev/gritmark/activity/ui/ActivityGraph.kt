@@ -9,5 +9,6 @@ fun NavGraphBuilder.activityGraph(nav: NavController) {
     composable<ActivityDetailRoute> { ActivityDetailScreen(nav) }
     composable<PersonalBestsRoute> { PersonalBestsScreen(nav) }
     composable<RoutesRoute> { RoutesScreen(nav) }
+    composable<dev.gritmark.activity.goal.RunningGoalRoute> { dev.gritmark.activity.goal.RunningGoalScreen(nav) }
     composable<RoutePlannerRoute> { RoutePlannerScreen(nav) }
 }

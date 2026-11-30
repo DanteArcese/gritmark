@@ -98,6 +98,7 @@ class ActivityDetailViewModel @Inject constructor(
 
     fun rename(a: Activity, title: String, notes: String) = viewModelScope.launch { repo.update(a.copy(title = title, notes = notes)) }
     fun delete(then: () -> Unit) = viewModelScope.launch { repo.delete(id); then() }
+    fun setRace(on: Boolean) = viewModelScope.launch { repo.setRace(id, on) }
     suspend fun gpxFile(cacheDir: File): File? = withContext(Dispatchers.IO) {
         val xml = repo.gpx(id) ?: return@withContext null
         File(cacheDir, "gpx").apply { mkdirs() }.let { dir -> File(dir, "gritmark-$id.gpx").apply { writeText(xml) } }
@@ -144,7 +145,14 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
                         StatBlock("Elapsed", Format.clock(((act.endedAt ?: act.startedAt) - act.startedAt) / 1000))
                     }
                     if (act.notes.isNotBlank()) Text(act.notes, style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { edit = true }) { Text("Edit title & notes") }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextButton(onClick = { edit = true }) { Text("Edit title & notes") }
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        if (act.type == dev.gritmark.activity.track.ActivityType.RUN) {
+                            Text("Race / time trial", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Switch(act.isRace, vm::setRace, Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
             }
             val t = track

@@ -30,6 +30,10 @@ data class UserSettings(
     /** Check GitHub Releases in the background and install new builds (GitHub builds only). */
     val autoUpdate: Boolean = true,
     val lastUpdateCheck: Long = 0,
+    /** Running goal (issue #5): BestEffortDistance name, target seconds, race date (ISO) or "". */
+    val goalDistance: String = "",
+    val goalSeconds: Long = 0,
+    val goalRaceDate: String = "",
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -46,6 +50,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val DISTANCE_GOAL = doublePreferencesKey("weekly_distance_goal_m")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
+        val GOAL_DISTANCE = stringPreferencesKey("goal_distance")
+        val GOAL_SECONDS = longPreferencesKey("goal_seconds")
+        val GOAL_RACE_DATE = stringPreferencesKey("goal_race_date")
     }
 
     val settings: Flow<UserSettings> = store.data.map { p ->
@@ -57,6 +64,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             weeklyDistanceGoalM = p[Keys.DISTANCE_GOAL] ?: 0.0,
             autoUpdate = p[Keys.AUTO_UPDATE] ?: true,
             lastUpdateCheck = p[Keys.LAST_UPDATE_CHECK] ?: 0,
+            goalDistance = p[Keys.GOAL_DISTANCE] ?: "",
+            goalSeconds = p[Keys.GOAL_SECONDS] ?: 0,
+            goalRaceDate = p[Keys.GOAL_RACE_DATE] ?: "",
         )
     }
 
@@ -67,6 +77,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setWeeklyDistanceGoalM(v: Double) = store.edit { it[Keys.DISTANCE_GOAL] = v }
     suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
     suspend fun setLastUpdateCheck(v: Long) = store.edit { it[Keys.LAST_UPDATE_CHECK] = v }
+    suspend fun setRunningGoal(distance: String, seconds: Long, raceDate: String) = store.edit {
+        it[Keys.GOAL_DISTANCE] = distance; it[Keys.GOAL_SECONDS] = seconds; it[Keys.GOAL_RACE_DATE] = raceDate
+    }
 }
 
 inline fun <reified E : Enum<E>> String?.toEnum(default: E): E =

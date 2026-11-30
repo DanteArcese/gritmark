@@ -38,6 +38,8 @@ data class Activity(
     val healthConnectId: String? = null,
     /** The planned route followed, if one was chosen before starting (v5). */
     val plannedRouteId: Long? = null,
+    /** Marked as a race or time trial (v8); highlighted on the goal chart. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val isRace: Boolean = false,
 )
 
 @Entity(
@@ -70,6 +72,9 @@ data class BestEffort(val activityId: Long, val distanceKey: String, val seconds
 
 data class BestEffortRow(val distanceKey: String, val seconds: Double, val activityId: Long, val startedAt: Long, val title: String)
 
+/** One activity's effort at a distance, for the goal chart. */
+data class EffortPoint(val activityId: Long, val startedAt: Long, val seconds: Double, val isRace: Boolean, val title: String)
+
 @Dao
 interface ActivityDao {
     @Insert suspend fun insert(a: Activity): Long
@@ -96,6 +101,16 @@ interface ActivityDao {
     )
     fun observeBestEfforts(): Flow<List<BestEffortRow>>
     @Query("SELECT * FROM best_efforts WHERE activityId = :id") suspend fun efforts(id: Long): List<BestEffort>
+    @Query(
+        """
+        SELECT b.activityId, a.startedAt, b.seconds, a.isRace, a.title FROM best_efforts b
+        JOIN activities a ON a.id = b.activityId WHERE b.distanceKey = :key ORDER BY a.startedAt
+        """
+    )
+    fun observeEffortHistory(key: String): Flow<List<EffortPoint>>
+    @Query("SELECT b.distanceKey, MIN(b.seconds) AS seconds, b.activityId, a.startedAt, a.title FROM best_efforts b JOIN activities a ON a.id = b.activityId WHERE a.startedAt >= :since GROUP BY b.distanceKey")
+    fun observeBestEffortsSince(since: Long): Flow<List<BestEffortRow>>
+    @Query("UPDATE activities SET isRace = :race WHERE id = :id") suspend fun setRace(id: Long, race: Boolean)
 }
 
 /** A route planned before heading out (drawn on the map or imported from GPX). */

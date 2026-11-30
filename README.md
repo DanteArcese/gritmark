@@ -47,6 +47,8 @@ No account. No server. No ads.
 - 📈 **Clean numbers** – accuracy filtering, smoothing, splits per km/mi and elevation gain
 - 🗺️ **Route maps** – OpenStreetMap, no API key; export any activity as GPX
 - 🧭 **Route planning** – sketch a route on the map or import GPX, then follow it while recording
+- 🎯 **Race goal** – target time and pace, current best or prediction, countdown, and training
+  paces from your current 5K
 - 🥇 **Best efforts** – fastest 1 km, mile, 5 km, 10 km and half; weekly and monthly totals
 
 **Eat** — a nutrient-first food diary

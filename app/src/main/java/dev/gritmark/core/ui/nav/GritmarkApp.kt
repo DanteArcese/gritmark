@@ -88,7 +88,7 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             composable<TrainRoute> { TrainScreen(nav, openSettings) }
             composable<MoveRoute> { MoveScreen(nav, openSettings) }
             composable<EatRoute> { EatScreen(nav, openSettings) }
-            composable<ProgressRoute> { ProgressScreen(openSettings) }
+            composable<ProgressRoute> { ProgressScreen(nav, openSettings) }
             composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onFeedback = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute()) }) }
             composable<dev.gritmark.core.feedback.FeedbackRoute> { e ->
                 dev.gritmark.core.feedback.FeedbackScreen(nav, e.toRoute<dev.gritmark.core.feedback.FeedbackRoute>().fromCrash)

@@ -97,7 +97,7 @@ class ProgressViewModel @Inject constructor(
 }
 
 @Composable
-fun ProgressScreen(onSettings: () -> Unit, vm: ProgressViewModel = hiltViewModel()) {
+fun ProgressScreen(nav: androidx.navigation.NavController, onSettings: () -> Unit, vm: ProgressViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val weights by vm.weights.collectAsStateWithLifecycle()
     val volume by vm.weeklyVolume.collectAsStateWithLifecycle()
@@ -111,6 +111,7 @@ fun ProgressScreen(onSettings: () -> Unit, vm: ProgressViewModel = hiltViewModel
 
     Scaffold(topBar = { TabTopBar("Progress", onSettings) }) { p ->
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { dev.gritmark.activity.goal.RunningGoalCard(nav, showPrompt = true, withChart = true) }
             item {
                 SectionCard("Body weight") {
                     val pts = weights.map { Dates.toDate(it.timestamp) to it.weightKg }

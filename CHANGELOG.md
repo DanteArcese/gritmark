@@ -3,6 +3,13 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.9 — Running goal (#5)
+- Set a race goal (1 km to half marathon, target time, race date). Target pace, current best
+  (or a Riegel prediction from your other bests), the gap and a countdown on Today, Move and
+  Progress; Progress charts your efforts against the goal line.
+- Training paces (easy, tempo, interval, repetition) from your current 5K.
+- Mark any run as a race / time trial from its summary.
+
 ## 0.8 — Lifting progression (#4)
 - Per-set targets: reps or range, RPE/RIR, AMRAP, back-offs as % of set 1 (preset: top set + 2
   back-offs). The simple "3 × 8–12" form still works.
