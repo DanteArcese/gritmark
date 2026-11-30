@@ -48,6 +48,8 @@ import javax.inject.Inject
 class RecordingService : Service() {
     @Inject lateinit var controller: RecordingController
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var cues: CuePlayer
+    private var cueJob: Job? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var updates: Job? = null
@@ -90,6 +92,16 @@ class RecordingService : Service() {
                 .distinctUntilChanged()
                 .collectLatest { v -> if (v != null) notify(v.first, v.second) }
         }
+        if (cueJob == null) cueJob = scope.launch {
+            var tracker: dev.gritmark.activity.workout.CueTracker? = null
+            combine(controller.stats, settings.settings) { s, u -> s to u }.collect { (s, u) ->
+                if (s == null || s.status != RecordingStatus.RECORDING) return@collect
+                val t = tracker ?: dev.gritmark.activity.workout.CueTracker(if (u.unitSystem == UnitSystem.METRIC) 1000.0 else 1609.344).also { tracker = it }
+                val w = s.workout
+                t.feed(w?.steps.orEmpty(), w?.progress?.index, w?.progress?.done ?: false, s.distanceMeters, s.movingSeconds, u.spokenSplits, u.unitSystem)
+                    .forEach { cues.play(it, u.voiceCues) }
+            }
+        }
         return START_STICKY
     }
 
@@ -113,13 +125,17 @@ class RecordingService : Service() {
 
     override fun onDestroy() {
         if (requesting) client.removeLocationUpdates(callback)
+        cues.shutdown()
         scope.cancel()
         super.onDestroy()
     }
 
     private fun text(s: LiveStats, u: UnitSystem): String {
         val pace = if (s.type.showsPace) Format.pace(s.averageSpeedMps, u) else Format.speed(s.averageSpeedMps, u)
-        return "${Format.distance(s.distanceMeters, u)} · ${Format.clock(s.movingSeconds)} · $pace"
+        val step = s.workout?.let { w ->
+            w.current?.let { c -> " · ${c.type.title} ${dev.gritmark.activity.workout.WorkoutText.remaining(c, w.progress.remaining, u)}" } ?: " · Workout done"
+        }.orEmpty()
+        return "${Format.distance(s.distanceMeters, u)} · ${Format.clock(s.movingSeconds)} · $pace$step"
     }
 
     @SuppressLint("MissingPermission") // notify() is a no-op without the permission

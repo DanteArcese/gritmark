@@ -32,6 +32,7 @@ class PlanRepository @Inject constructor(
     private val db: GritmarkDatabase,
     private val workouts: WorkoutRepository,
     private val activities: ActivityRepository,
+    private val runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
 ) {
     private val dao = db.planDao()
 
@@ -94,6 +95,8 @@ class PlanRepository @Inject constructor(
         // Newest routine wins when names repeat (the ones just imported).
         val byName = routines.sortedBy { it.id }.associateBy { PlanTransfer.key(it.name) }
         val unresolved = mutableListOf<String>()
+        if (d.runWorkouts.isNotEmpty()) runWorkouts.import(d.runWorkouts)
+        val runByName = runWorkouts.all().associateBy { PlanTransfer.key(it.name) }
         return db.withTransaction {
             val planId = dao.insertPlan(TrainingPlan(name = d.name, startDate = d.start, weeks = d.weeks, notes = d.notes))
             dao.activateOnly(planId)
@@ -101,6 +104,7 @@ class PlanRepository @Inject constructor(
                 val rid = s.routine?.let { n -> byName[PlanTransfer.key(n)]?.id ?: null.also { unresolved += n } }
                 PlanSession(
                     planId = planId, week = s.week, weekday = s.weekday, kind = s.kind, routineId = rid,
+                    runWorkoutId = s.workout?.let { n -> runByName[PlanTransfer.key(n)]?.id ?: null.also { unresolved += n } },
                     title = s.title.ifBlank { s.routine.orEmpty() }, description = s.description, sortOrder = i,
                 )
             })
@@ -114,6 +118,7 @@ class PlanRepository @Inject constructor(
         val routines = workouts.observeRoutines().first().associateBy { it.id }
         val used = sessions.mapNotNull { it.routineId }.distinct().mapNotNull { routines[it] }
         val routineJson = used.map { it to workouts.routineItemsFull(it.id) }
-        return PlanTransfer.export(plan, sessions, routines.mapValues { it.value.name }, routineJson)
+        val runs = runWorkouts.all().mapNotNull { w -> w.def()?.let { w.id to it } }.toMap()
+        return PlanTransfer.export(plan, sessions, routines.mapValues { it.value.name }, routineJson, runs)
     }
 }

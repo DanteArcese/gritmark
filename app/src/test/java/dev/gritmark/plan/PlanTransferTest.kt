@@ -54,8 +54,11 @@ class PlanTransferTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).build()
         val hc = HealthConnectManager(ctx)
-        val workouts = WorkoutRepository(db, hc, dev.gritmark.core.settings.SettingsRepository(ctx))
-        val repo = PlanRepository(db, workouts, ActivityRepository(db, hc))
+        val settings = dev.gritmark.core.settings.SettingsRepository(ctx)
+        val workouts = WorkoutRepository(db, hc, settings)
+        val acts = ActivityRepository(db, hc)
+        val runs = dev.gritmark.activity.workout.RunWorkoutRepository(db, acts, settings)
+        val repo = PlanRepository(db, workouts, acts, runs)
         val res = repo.importPlan(PlanTransfer.parse(example).plan!!)
         assertTrue(res.unresolved.toString(), res.unresolved.isEmpty())
         assertEquals(3, res.newRoutines)
@@ -77,6 +80,12 @@ class PlanTransferTest {
         val orig = PlanTransfer.parse(example).plan!!
         assertEquals(orig.sessions.map { Triple(it.week, it.weekday, it.kind) }.toSet(), again.sessions.map { Triple(it.week, it.weekday, it.kind) }.toSet())
         assertNotNull(again.routines.firstOrNull { it.name == "Lift A" })
+        // Run workouts: imported, linked from the sessions, and exported again.
+        val w = runs.all().single()
+        assertEquals("6 x 400", w.name)
+        assertEquals(1, repo.observeWeek(res.planId) { 1 }.filterNotNull().first().days.flatMap { it.sessions }.count { it.first.runWorkoutId == w.id })
+        assertEquals("6 x 400", again.sessions.first { it.workout != null }.workout)
+        assertEquals(1, again.runWorkouts.size)
         db.close()
     }
 }

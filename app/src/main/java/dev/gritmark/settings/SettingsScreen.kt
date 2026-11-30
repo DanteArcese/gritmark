@@ -55,6 +55,8 @@ class SettingsViewModel @Inject constructor(
     val updates: UpdateManager,
 ) : ViewModel() {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
+    fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
+    fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
     fun checkUpdates() = viewModelScope.launch { updates.check() }
     fun installUpdate(r: ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
     val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -113,6 +115,18 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, vm: Settings
                 headlineContent = { Text("Distance per week") },
                 trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
                 modifier = Modifier.clickable { editDistance = true },
+            )
+
+            SettingHeader("Recording")
+            ListItem(
+                headlineContent = { Text("Voice cues") },
+                supportingContent = { Text("Speaks workout steps (and splits, if on) using the phone's text-to-speech. Steps also beep and vibrate.") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.voiceCues, onCheckedChange = vm::setVoiceCues) },
+            )
+            ListItem(
+                headlineContent = { Text("Announce splits") },
+                supportingContent = { Text("Every ${if (s.unitSystem == UnitSystem.METRIC) "kilometer" else "mile"}: distance, time and split pace") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.spokenSplits, onCheckedChange = vm::setSpokenSplits) },
             )
 
             SettingHeader("Health Connect")

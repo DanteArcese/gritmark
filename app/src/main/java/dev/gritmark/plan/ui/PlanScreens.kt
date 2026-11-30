@@ -107,7 +107,7 @@ class PlanSessionActions @Inject constructor(
     suspend fun prepare(s: PlanSession): Any = when (s.kind) {
         SessionKind.LIFT -> { workouts.startWorkout(s.routineId); LiveWorkoutRoute }
         else -> {
-            runs.pending.value = PlannedRunInbox.PlannedRun(s.title.ifBlank { s.kind.title }, s.description)
+            runs.pending.value = PlannedRunInbox.PlannedRun(s.title.ifBlank { s.kind.title }, s.description, s.runWorkoutId)
             MoveRoute
         }
     }
@@ -289,9 +289,11 @@ private fun SessionRow(s: PlanSession, names: Map<Long, String>, onClick: () -> 
 class PlanSessionEditViewModel @Inject constructor(
     private val repo: PlanRepository,
     workouts: WorkoutRepository,
+    runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val route = handle.toRoute<PlanSessionEditRoute>()
+    val runWorkouts = runWorkouts.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val plan = repo.observePlan(route.planId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val routines = workouts.observeRoutines().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val existing = MutableStateFlow<PlanSession?>(null)
@@ -307,6 +309,7 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
     val loaded by vm.loaded.collectAsStateWithLifecycle()
     val plan by vm.plan.collectAsStateWithLifecycle()
     val routines by vm.routines.collectAsStateWithLifecycle()
+    val runWorkouts by vm.runWorkouts.collectAsStateWithLifecycle()
     val existing by vm.existing.collectAsStateWithLifecycle()
     if (!loaded) return
     val e = existing
@@ -314,6 +317,7 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
     var week by remember(e) { mutableStateOf(e?.week) }
     var kind by remember(e) { mutableStateOf(e?.kind ?: SessionKind.LIFT) }
     var routineId by remember(e) { mutableStateOf(e?.routineId) }
+    var runWorkoutId by remember(e) { mutableStateOf(e?.runWorkoutId) }
     var title by remember(e) { mutableStateOf(e?.title.orEmpty()) }
     var description by remember(e) { mutableStateOf(e?.description.orEmpty()) }
     var weekMenu by remember { mutableStateOf(false) }
@@ -348,6 +352,13 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
                     routines.forEach { r -> FilterChip(routineId == r.id, { routineId = r.id }, { Text(r.name) }) }
                 }
             }
+            if (kind == SessionKind.RUN && runWorkouts.isNotEmpty()) {
+                Text("Run workout (optional)", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(runWorkoutId == null, { runWorkoutId = null }, { Text("None") })
+                    runWorkouts.forEach { w -> FilterChip(runWorkoutId == w.id, { runWorkoutId = w.id; if (title.isBlank()) title = w.name }, { Text(w.name) }) }
+                }
+            }
             OutlinedTextField(title, { title = it }, label = { Text(if (kind == SessionKind.LIFT) "Note (optional, e.g. Deload)" else "Title (e.g. Intervals)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp))
             Button(
@@ -355,6 +366,7 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
                 onClick = {
                     val s = (e ?: PlanSession(planId = vm.route.planId, weekday = day, kind = kind)).copy(
                         weekday = day, week = week, kind = kind, routineId = if (kind == SessionKind.LIFT) routineId else null,
+                        runWorkoutId = if (kind == SessionKind.RUN) runWorkoutId else null,
                         title = title.trim(), description = description.trim(),
                     )
                     vm.save(s) { nav.popBackStack() }

@@ -3,6 +3,17 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.10 — Structured run workouts (#3)
+- Build run workouts from warm-up, work, recovery and cool-down steps (time or distance), with
+  repeats and optional pace targets: a range in your units or a training-pace zone.
+- Pick a workout on Move before you start. The recorder shows the current step, what's left,
+  your step pace against target and what's next; *Skip step* moves on early.
+- Each step change beeps, vibrates and, with *Voice cues* on, is spoken with the screen off.
+  *Announce splits* speaks every km / mile on any recording.
+- The activity summary lists each step's time, distance and pace. Progress survives the app
+  being killed.
+- Import / export run workouts as JSON (`docs/RUN_WORKOUT_FORMAT.md`); plans can reference them.
+
 ## 0.9 — Running goal (#5)
 - Set a race goal (1 km to half marathon, target time, race date). Target pace, current best
   (or a Riegel prediction from your other bests), the gap and a countdown on Today, Move and

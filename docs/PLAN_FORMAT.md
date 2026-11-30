@@ -43,10 +43,12 @@ any plan from the same screen.
 | `sessions[].day` | `Mon`…`Sun` (or `Monday`, or `1`–`7`) |
 | `sessions[].type` | `lift`, `run` or `other`. A session with `routine` is a lift |
 | `sessions[].routine` | For lifts: a routine name (existing, or defined in `routines`) |
+| `sessions[].workout` | For runs: a run workout name (existing, or defined in `runWorkouts`); Start then picks it on Move |
 | `sessions[].title`, `description` | Free text shown on Today and in the week view |
 | `sessions[].week` | Only in that week. Omit (or `"all"`) for every week |
 | `sessions[].weeks` | Several specific weeks: `[1, 2, 3]` or `"1-4"` |
 | `routines` | Optional routine definitions, same format as [ROUTINE_FORMAT.md](ROUTINE_FORMAT.md) |
+| `runWorkouts` | Optional run workout definitions, same format as [RUN_WORKOUT_FORMAT.md](RUN_WORKOUT_FORMAT.md) |
 
 **How weeks combine:** each day shows its every-week sessions, but a session with a `week` (or
 `weeks`) replaces that day's every-week sessions **of the same type** in those weeks. So a week 7
@@ -60,7 +62,7 @@ hand. Past sessions that weren't done show as missed.
 
 > Write my training plan for the Gritmark app as JSON with `name`, `start` (YYYY-MM-DD),
 > `weeks`, and `sessions` (each with `day` Mon–Sun, `type` lift/run/other, `routine` for lifts,
-> `title` and `description` for runs, and `week` or `weeks` when a session only applies to
-> certain weeks). Include the lifting routines in `routines` (each with `name` and `exercises`
+> `title` and `description` for runs, `workout` naming a structured run, and `week` or `weeks` when a session only applies to
+> certain weeks). Define structured runs in `runWorkouts` (format: steps with `type`, `time` or `distance`, `pace`, and `repeat` blocks). Include the lifting routines in `routines` (each with `name` and `exercises`
 > having `name`, `sets`, `reps` like "6-8", `rest` in seconds). Reply with only the JSON in a
 > code block. My program: …

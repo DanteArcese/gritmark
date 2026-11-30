@@ -40,7 +40,14 @@ data class Activity(
     val plannedRouteId: Long? = null,
     /** Marked as a race or time trial (v8); highlighted on the goal chart. */
     @androidx.room.ColumnInfo(defaultValue = "0") val isRace: Boolean = false,
-)
+    /** Structured workout followed (v9): its steps as run, with zone paces resolved. */
+    val workoutJson: String? = null,
+    /** Moving-seconds marks where a step was skipped, comma-separated (v9). */
+    val workoutSkips: String? = null,
+) {
+    /** Auto-pause is off during structured workouts so timed recoveries keep counting. */
+    val autoPause: Boolean get() = workoutJson == null
+}
 
 @Entity(
     tableName = "track_points",
@@ -111,6 +118,7 @@ interface ActivityDao {
     @Query("SELECT b.distanceKey, MIN(b.seconds) AS seconds, b.activityId, a.startedAt, a.title FROM best_efforts b JOIN activities a ON a.id = b.activityId WHERE a.startedAt >= :since GROUP BY b.distanceKey")
     fun observeBestEffortsSince(since: Long): Flow<List<BestEffortRow>>
     @Query("UPDATE activities SET isRace = :race WHERE id = :id") suspend fun setRace(id: Long, race: Boolean)
+    @Query("UPDATE activities SET workoutSkips = :skips WHERE id = :id") suspend fun setSkips(id: Long, skips: String)
 }
 
 /** A route planned before heading out (drawn on the map or imported from GPX). */

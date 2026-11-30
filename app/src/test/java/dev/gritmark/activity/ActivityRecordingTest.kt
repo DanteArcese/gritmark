@@ -111,4 +111,40 @@ class ActivityRecordingTest {
         assertNull(repo.get(id))
         assertNull(repo.observeFinished().firstOrNull()?.firstOrNull())
     }
+
+    @Test fun guidedWorkoutStepsSkipsAndRestore() = runBlocking {
+        val def = dev.gritmark.activity.workout.RunWorkoutDef("2x200", listOf(
+            dev.gritmark.activity.workout.RunStep.Single(dev.gritmark.activity.workout.StepType.WARMUP, dev.gritmark.activity.workout.StepLength(seconds = 30.0)),
+            dev.gritmark.activity.workout.RunStep.Repeat(2, listOf(
+                dev.gritmark.activity.workout.RunStep.Single(dev.gritmark.activity.workout.StepType.WORK, dev.gritmark.activity.workout.StepLength(meters = 200.0)),
+                dev.gritmark.activity.workout.RunStep.Single(dev.gritmark.activity.workout.StepType.RECOVERY, dev.gritmark.activity.workout.StepLength(seconds = 20.0)),
+            )),
+        ))
+        val first = RecordingController(ctx, repo)
+        val id = first.start(ActivityType.RUN, now = 0, workout = def)
+        assertEquals("2x200", repo.get(id)!!.title)
+        assertEquals(0, first.stats.value!!.workout!!.progress.index)
+        // 40 s at 4 m/s: 30 s warm-up done, 10 s (≈40 m) into the first 200 m.
+        expectedPoints = 41
+        first.feed(List(41) { fix(it, 1000, 4.0) })
+        val w = first.stats.value!!.workout!!
+        assertEquals(1, w.progress.index)
+        assertEquals(160.0, w.progress.remaining, 25.0)
+        first.skipStep().join()
+        assertEquals(2, first.stats.value!!.workout!!.progress.index)
+
+        // Killed and restored: the skip and the step position survive.
+        val second = RecordingController(ctx, repo)
+        assertTrue(second.restore())
+        assertEquals(2, second.stats.value!!.workout!!.progress.index)
+        second.resume().join()
+        // Standing still through the 20 s recovery: auto-pause is off in workouts, so time still counts.
+        expectedPoints = 41 + 25
+        second.feed(List(25) { GpsSample(100_000L + it * 1000L, 45.0 + 160 / mPerDegLat, 7.0, 100.0, 5.0, 0.0) })
+        assertEquals(3, second.stats.value!!.workout!!.progress.index)
+        val saved = second.finish()!!
+        val a = repo.get(saved)!!
+        assertNotNull(a.workoutJson)
+        assertEquals(listOf(40.0), dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips))
+    }
 }

@@ -29,6 +29,10 @@ data class UserSettings(
     val weeklyDistanceGoalM: Double = 0.0,
     /** Check GitHub Releases in the background and install new builds (GitHub builds only). */
     val autoUpdate: Boolean = true,
+    /** Speak step changes and splits during recordings (TextToSpeech, on-device). */
+    val voiceCues: Boolean = true,
+    /** Announce every km / mile on any recording. */
+    val spokenSplits: Boolean = false,
     val lastUpdateCheck: Long = 0,
     /** Running goal (issue #5): BestEffortDistance name, target seconds, race date (ISO) or "". */
     val goalDistance: String = "",
@@ -49,6 +53,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val SESSION_GOAL = intPreferencesKey("weekly_session_goal")
         val DISTANCE_GOAL = doublePreferencesKey("weekly_distance_goal_m")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val VOICE_CUES = booleanPreferencesKey("voice_cues")
+        val SPOKEN_SPLITS = booleanPreferencesKey("spoken_splits")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val GOAL_DISTANCE = stringPreferencesKey("goal_distance")
         val GOAL_SECONDS = longPreferencesKey("goal_seconds")
@@ -63,6 +69,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             weeklySessionGoal = p[Keys.SESSION_GOAL] ?: 3,
             weeklyDistanceGoalM = p[Keys.DISTANCE_GOAL] ?: 0.0,
             autoUpdate = p[Keys.AUTO_UPDATE] ?: true,
+            voiceCues = p[Keys.VOICE_CUES] ?: true,
+            spokenSplits = p[Keys.SPOKEN_SPLITS] ?: false,
             lastUpdateCheck = p[Keys.LAST_UPDATE_CHECK] ?: 0,
             goalDistance = p[Keys.GOAL_DISTANCE] ?: "",
             goalSeconds = p[Keys.GOAL_SECONDS] ?: 0,
@@ -76,6 +84,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setWeeklySessionGoal(v: Int) = store.edit { it[Keys.SESSION_GOAL] = v }
     suspend fun setWeeklyDistanceGoalM(v: Double) = store.edit { it[Keys.DISTANCE_GOAL] = v }
     suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
+    suspend fun setVoiceCues(v: Boolean) = store.edit { it[Keys.VOICE_CUES] = v }
+    suspend fun setSpokenSplits(v: Boolean) = store.edit { it[Keys.SPOKEN_SPLITS] = v }
     suspend fun setLastUpdateCheck(v: Long) = store.edit { it[Keys.LAST_UPDATE_CHECK] = v }
     suspend fun setRunningGoal(distance: String, seconds: Long, raceDate: String) = store.edit {
         it[Keys.GOAL_DISTANCE] = distance; it[Keys.GOAL_SECONDS] = seconds; it[Keys.GOAL_RACE_DATE] = raceDate

@@ -81,7 +81,9 @@ class MoveViewModel @Inject constructor(
     settings: SettingsRepository,
     val health: HealthConnectManager,
     val plannedRun: dev.gritmark.plan.ui.PlannedRunInbox,
+    private val runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
 ) : ViewModel() {
+    val workouts = runWorkouts.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val activities = repo.observeFinished().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val routes = repo.observeRoutes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val live = recorder.stats
@@ -89,7 +91,10 @@ class MoveViewModel @Inject constructor(
 
     init { viewModelScope.launch { recorder.restore() } }
 
-    fun start(type: ActivityType, routeId: Long?, then: () -> Unit) = viewModelScope.launch { recorder.start(type, routeId); then() }
+    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, then: () -> Unit) = viewModelScope.launch {
+        val def = workoutId?.let { runWorkouts.get(it)?.def() }?.let { runWorkouts.prepare(it) }
+        recorder.start(type, routeId, workout = def); then()
+    }
     fun import(done: (Int) -> Unit) = viewModelScope.launch { done(repo.importFromHealthConnect()) }
 }
 
@@ -106,6 +111,9 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     val routes by vm.routes.collectAsStateWithLifecycle()
     var routeId by remember { mutableStateOf<Long?>(null) }
     var routeMenu by remember { mutableStateOf(false) }
+    val workouts by vm.workouts.collectAsStateWithLifecycle()
+    var workoutId by remember { mutableStateOf<Long?>(null) }
+    var workoutMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -117,7 +125,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
         if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId) { nav.navigate(RecordingRoute) } }
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId, workoutId) { nav.navigate(RecordingRoute) } }
         else denied = true
     }
     val hcLauncher = rememberLauncherForActivityResult(
@@ -132,6 +140,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                     DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Run workouts") }, onClick = { menu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
                         DropdownMenuItem({ Text("Import from Health Connect") }, onClick = {
                             menu = false
                             if (vm.health.status() == dev.gritmark.core.health.HealthConnectStatus.AVAILABLE) hcLauncher.launch(vm.health.permissions)
@@ -160,7 +169,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 } else SectionCard(null) {
                     val planned by vm.plannedRun.pending.collectAsStateWithLifecycle()
                     planned?.let { pr ->
-                        LaunchedEffect(pr) { type = ActivityType.RUN }
+                        LaunchedEffect(pr) { type = ActivityType.RUN; pr.runWorkoutId?.let { workoutId = it } }
                         Text("Planned: ${pr.title}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         if (pr.description.isNotBlank()) Text(pr.description, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = { vm.plannedRun.pending.value = null }) { Text("Dismiss") }
@@ -179,6 +188,15 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                                 DropdownMenuItem({ Text("${r.name} · ${Format.distance(r.distanceMeters, s.unitSystem)}") }, onClick = { routeId = r.id; routeMenu = false })
                             }
                             DropdownMenuItem({ Text("Plan or import a route…") }, onClick = { routeMenu = false; nav.navigate(RoutesRoute) })
+                        }
+                    }
+                    Box {
+                        val chosen = workouts.firstOrNull { it.id == workoutId }
+                        TextButton(onClick = { workoutMenu = true }) { Text(if (chosen != null) "Workout: ${chosen.name}" else "Workout: free run") }
+                        DropdownMenu(workoutMenu, { workoutMenu = false }) {
+                            DropdownMenuItem({ Text("Free run (no steps)") }, onClick = { workoutId = null; workoutMenu = false })
+                            workouts.forEach { w -> DropdownMenuItem({ Text(w.name) }, onClick = { workoutId = w.id; workoutMenu = false }) }
+                            DropdownMenuItem({ Text("Create or import workouts…") }, onClick = { workoutMenu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
                         }
                     }
                     Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("Start ${type.title.lowercase()}") }

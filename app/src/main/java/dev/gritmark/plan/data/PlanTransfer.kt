@@ -18,8 +18,11 @@ import java.time.temporal.TemporalAdjusters
 
 /** Plan JSON (docs/PLAN_FORMAT.md). Forgiving in the same way as routine import. */
 object PlanTransfer {
-    data class SessionDraft(val week: Int?, val weekday: Int, val kind: SessionKind, val routine: String?, val title: String, val description: String)
-    data class PlanDraft(val name: String, val start: LocalDate, val weeks: Int, val notes: String, val sessions: List<SessionDraft>, val routines: List<PlannedRoutine>)
+    data class SessionDraft(val week: Int?, val weekday: Int, val kind: SessionKind, val routine: String?, val title: String, val description: String, val workout: String? = null)
+    data class PlanDraft(
+        val name: String, val start: LocalDate, val weeks: Int, val notes: String, val sessions: List<SessionDraft>, val routines: List<PlannedRoutine>,
+        val runWorkouts: List<dev.gritmark.activity.workout.RunWorkoutDef> = emptyList(),
+    )
     data class Parsed(val plan: PlanDraft?, val problems: List<String>)
 
     private val json = Json { isLenient = true; ignoreUnknownKeys = true; allowTrailingComma = true }
@@ -48,14 +51,15 @@ object PlanTransfer {
             if (day == null) { problems += "$where: unknown day \"${s.str("day")}\"; skipped."; return }
             val routine = s.str("routine") ?: s.str("lift")
             val type = s.str("type")?.lowercase()
+            val workout = s.str("workout") ?: s.str("runWorkout")
             val kind = when {
                 type == "lift" || type == "strength" || routine != null -> SessionKind.LIFT
-                type == "run" || s["run"] != null -> SessionKind.RUN
+                type == "run" || s["run"] != null || workout != null -> SessionKind.RUN
                 else -> SessionKind.OTHER
             }
-            val title = s.str("title") ?: s.str("run") ?: s.str("name") ?: ""
+            val title = s.str("title") ?: s.str("run") ?: s.str("name") ?: workout ?: ""
             val weekList = forcedWeeks ?: weeksOf(s, weeks, where, problems)
-            weekList.forEach { w -> sessions += SessionDraft(w, day, kind, routine, title, s.str("description") ?: s.str("notes") ?: "") }
+            weekList.forEach { w -> sessions += SessionDraft(w, day, kind, routine, title, s.str("description") ?: s.str("notes") ?: "", workout.takeIf { kind == SessionKind.RUN }) }
         }
         (o["sessions"] as? JsonArray ?: o["schedule"] as? JsonArray)?.forEachIndexed { i, el -> session(el, null, "Session ${i + 1}") }
         // Also accept {"weeks": {"7": [ ... ]}} for week-specific sessions.
@@ -68,8 +72,10 @@ object PlanTransfer {
         val routines = (o["routines"] as? JsonArray)?.let { RoutineTransfer.parse(it.toString()) }
         routines?.problems?.let { problems += it }
         sessions.filter { it.week != null && it.week > weeks }.forEach { problems += "A session is in week ${it.week}, after the plan's $weeks weeks." }
+        val runs = (o["runWorkouts"] as? JsonArray)?.let { dev.gritmark.activity.workout.RunWorkoutTransfer.parse(it.toString()) }
+        runs?.problems?.let { problems += it }
         val name = o.str("name")?.trim().orEmpty().ifBlank { "Training plan" }
-        return Parsed(PlanDraft(name, start, weeks, o.str("notes").orEmpty(), sessions, routines?.routines.orEmpty()), problems)
+        return Parsed(PlanDraft(name, start, weeks, o.str("notes").orEmpty(), sessions, routines?.routines.orEmpty(), runs?.workouts.orEmpty()), problems)
     }
 
     /** "week": 7 | "all" ; "weeks": [1,2,3] | "1-4" ; neither → every week. */
@@ -97,7 +103,10 @@ object PlanTransfer {
     private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     fun dayName(weekday: Int) = dayNames[(weekday - 1).coerceIn(0, 6)]
 
-    fun export(plan: TrainingPlan, sessions: List<PlanSession>, routineNames: Map<Long, String>, routines: List<Pair<Routine, List<RoutineExerciseWithExercise>>>): String {
+    fun export(
+        plan: TrainingPlan, sessions: List<PlanSession>, routineNames: Map<Long, String>, routines: List<Pair<Routine, List<RoutineExerciseWithExercise>>>,
+        runWorkouts: Map<Long, dev.gritmark.activity.workout.RunWorkoutDef> = emptyMap(),
+    ): String {
         val routineDoc = json.parseToJsonElement(RoutineTransfer.export(routines)) as JsonObject
         return pretty.encodeToString(JsonElement.serializer(), buildJsonObject {
             put("gritmark", "plan")
@@ -113,12 +122,18 @@ object PlanTransfer {
                         if (s.week != null) put("week", s.week)
                         put("type", s.kind.name.lowercase())
                         s.routineId?.let { routineNames[it] }?.let { put("routine", it) }
+                        s.runWorkoutId?.let { runWorkouts[it] }?.let { put("workout", it.name) }
                         if (s.title.isNotBlank() && s.title != s.routineId?.let { routineNames[it] }) put("title", s.title)
                         if (s.description.isNotBlank()) put("description", s.description)
                     })
                 }
             })
             routineDoc["routines"]?.let { put("routines", it) }
+            val usedRuns = sessions.mapNotNull { it.runWorkoutId }.distinct().mapNotNull { runWorkouts[it] }
+            if (usedRuns.isNotEmpty()) {
+                val runDoc = json.parseToJsonElement(dev.gritmark.activity.workout.RunWorkoutTransfer.export(usedRuns, metric = true)) as JsonObject
+                runDoc["workouts"]?.let { put("runWorkouts", it) }
+            }
         })
     }
 

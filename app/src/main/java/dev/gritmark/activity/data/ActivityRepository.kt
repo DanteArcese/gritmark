@@ -64,8 +64,13 @@ class ActivityRepository @Inject constructor(
     suspend fun recording() = dao.recording()
     suspend fun efforts(id: Long) = dao.efforts(id)
 
-    suspend fun create(type: ActivityType, now: Long, plannedRouteId: Long? = null) =
-        dao.insert(Activity(type = type, startedAt = now, title = defaultTitle(type, now), plannedRouteId = plannedRouteId))
+    suspend fun create(type: ActivityType, now: Long, plannedRouteId: Long? = null, workout: dev.gritmark.activity.workout.RunWorkoutDef? = null) =
+        dao.insert(Activity(
+            type = type, startedAt = now, plannedRouteId = plannedRouteId,
+            title = workout?.name ?: defaultTitle(type, now),
+            workoutJson = workout?.let(dev.gritmark.activity.workout.RunWorkoutCodec::encode),
+        ))
+    suspend fun setSkips(id: Long, skips: List<Double>) = dao.setSkips(id, skips.joinToString(","))
     suspend fun addPoint(p: TrackPoint) = dao.insertPoint(p)
     suspend fun update(a: Activity) = dao.update(a)
 
@@ -74,7 +79,7 @@ class ActivityRepository @Inject constructor(
         val a = dao.get(id) ?: return null
         val pts = dao.points(id)
         if (pts.size < 2) { dao.delete(a); return null }
-        val acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment })
+        val acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause)
         val done = a.copy(
             endedAt = maxOf(now, pts.last().timestamp),
             movingSeconds = acc.movingMs / 1000,

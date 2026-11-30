@@ -30,9 +30,14 @@ class MainActivity : ComponentActivity() {
             GritmarkTheme(settings.themeMode) { GritmarkNav(
                     openSettingsAtStart = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true,
                     openImportAtStart = shared?.let {
-                        // Shared plan files go to plan import, anything else to routine import.
+                        // Shared plan / run workout files go to their importers, anything else to routine import.
                         val plan = Regex("\"(sessions|schedule)\"\\s*:|\"gritmark\"\\s*:\\s*\"plan\"").containsMatchIn(it)
-                        if (plan) dev.gritmark.core.ui.nav.ImportTarget.PLAN else dev.gritmark.core.ui.nav.ImportTarget.ROUTINES
+                        val runs = Regex("\"gritmark\"\\s*:\\s*\"run-workouts\"|\"(repeat|pace|warmup|cooldown)\"\\s*:").containsMatchIn(it)
+                        when {
+                            plan -> dev.gritmark.core.ui.nav.ImportTarget.PLAN
+                            runs -> dev.gritmark.core.ui.nav.ImportTarget.RUN_WORKOUTS
+                            else -> dev.gritmark.core.ui.nav.ImportTarget.ROUTINES
+                        }
                     },
                 ) }
         }

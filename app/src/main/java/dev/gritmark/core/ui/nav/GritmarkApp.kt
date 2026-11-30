@@ -45,7 +45,7 @@ private val tabs = listOf(
     Tab(ProgressRoute, ProgressRoute::class, "Progress", Icons.Filled.ShowChart),
 )
 
-enum class ImportTarget { ROUTINES, PLAN }
+enum class ImportTarget { ROUTINES, PLAN, RUN_WORKOUTS }
 
 @Composable
 fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportTarget? = null) {
@@ -58,6 +58,7 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
         when (openImportAtStart) {
             ImportTarget.ROUTINES -> nav.navigate(dev.gritmark.workout.ui.RoutineImportRoute)
             ImportTarget.PLAN -> nav.navigate(dev.gritmark.plan.ui.PlanImportRoute)
+            ImportTarget.RUN_WORKOUTS -> nav.navigate(dev.gritmark.activity.workout.RunWorkoutImportRoute)
             null -> Unit
         }
     }

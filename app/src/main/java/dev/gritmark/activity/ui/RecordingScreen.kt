@@ -48,6 +48,7 @@ class RecordingViewModel @Inject constructor(private val recorder: RecordingCont
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     fun pause() = recorder.pause()
     fun resume() = recorder.resume()
+    fun skipStep() = recorder.skipStep()
     fun finish(then: (Long?) -> Unit) = viewModelScope.launch { then(recorder.finish()) }
     fun discard(then: () -> Unit) = viewModelScope.launch { recorder.discard(); then() }
 }
@@ -76,6 +77,7 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
                 live.remainingMeters?.let { left ->
                     Text("${live.plannedName ?: "Route"}: ${Format.distance(left, u)} to go", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                 }
+                live.workout?.let { WorkoutPanel(it, live.status == RecordingStatus.RECORDING, u, vm::skipStep) }
                 Row(Modifier.fillMaxWidth()) {
                     BigStat("Time", Format.clock(live.movingSeconds), Modifier.weight(1f))
                     BigStat("Distance", Format.distance(live.distanceMeters, u), Modifier.weight(1f))
@@ -125,5 +127,38 @@ private fun BigStat(label: String, value: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun WorkoutPanel(w: dev.gritmark.activity.record.WorkoutLive, recording: Boolean, u: dev.gritmark.core.units.UnitSystem, onSkip: () -> Unit) {
+    val wt = dev.gritmark.activity.workout.WorkoutText
+    androidx.compose.material3.Card(
+        Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val c = w.current
+            if (c == null) {
+                Text("${w.name}: done", style = MaterialTheme.typography.titleMedium)
+                Text("Every step is complete. Keep going or finish the recording.", style = MaterialTheme.typography.bodySmall)
+                return@Column
+            }
+            Text("Step ${c.index + 1} of ${w.steps.size}${c.rep?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.type.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(wt.remaining(c, w.progress.remaining, u), style = MaterialTheme.typography.headlineSmall)
+            }
+            wt.pace(c.pace, u)?.let { target ->
+                val v = w.stepSecPerKm?.let { p -> c.pace?.let { dev.gritmark.activity.workout.compare(p, it) } }
+                val color = when (v) { -1 -> MaterialTheme.colorScheme.tertiary; 1 -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSecondaryContainer }
+                Text("Target $target · step ${wt.paceValue(w.stepSecPerKm, u)}${wt.verdict(v)?.let { " · $it" }.orEmpty()}", color = color, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (c.note.isNotBlank()) Text(c.note, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(w.next?.let { "Next: ${it.title(u == dev.gritmark.core.units.UnitSystem.METRIC)}" } ?: "Last step", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                if (recording) TextButton(onClick = onSkip) { Text("Skip step") }
+            }
+        }
     }
 }

@@ -57,8 +57,10 @@ import dev.gritmark.workout.data.WorkoutSet
         TrainingPlan::class, PlanSession::class, PlanMark::class,
         // Lifting progression (v7)
         dev.gritmark.workout.data.RoutineSetTarget::class,
+        // Structured runs (v9)
+        dev.gritmark.activity.workout.RunWorkout::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -68,6 +70,7 @@ import dev.gritmark.workout.data.WorkoutSet
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(Converters::class)
@@ -80,4 +83,5 @@ abstract class GritmarkDatabase : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
     abstract fun plannedRouteDao(): PlannedRouteDao
     abstract fun planDao(): PlanDao
+    abstract fun runWorkoutDao(): dev.gritmark.activity.workout.RunWorkoutDao
 }

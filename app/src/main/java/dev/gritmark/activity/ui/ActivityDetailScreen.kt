@@ -70,6 +70,9 @@ data class TrackDetail(
     val series: TrackSeries,
     val efforts: List<BestEffort>,
     val planned: List<Pair<Double, Double>> = emptyList(),
+    /** Structured workout: completed steps and how many there were in total. */
+    val steps: List<dev.gritmark.activity.workout.StepResult> = emptyList(),
+    val stepCount: Int = 0,
 )
 
 @HiltViewModel
@@ -87,12 +90,17 @@ class ActivityDetailViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.Default) {
             val a = repo.get(id) ?: return@launch
             val pts = repo.points(id)
-            val acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment })
+            val acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause)
             val route = mutableListOf<Pair<Double, Double>?>()
             var seg = pts.firstOrNull()?.segment
             pts.forEach { p -> if (p.segment != seg) { route += null; seg = p.segment }; route += p.lat to p.lon }
             val planned = a.plannedRouteId?.let { repo.route(it) }?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
-            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned)
+            val flat = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
+            val results = if (flat.isEmpty()) emptyList() else dev.gritmark.activity.workout.StepEngine.results(
+                flat, listOf(0.0) + acc.points.map { it.distance }, listOf(0.0) + acc.points.map { it.movingMs / 1000.0 },
+                dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips),
+            )
+            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned, results, flat.size)
         }
     }
 
@@ -166,6 +174,7 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
                     }
                 }
             }
+            if (t != null && t.stepCount > 0) item { WorkoutStepsCard(t.steps, t.stepCount, u) }
             if (t != null && t.efforts.isNotEmpty()) item {
                 SectionCard("Best efforts", Modifier.padding(horizontal = 16.dp)) {
                     t.efforts.mapNotNull { e -> runCatching { BestEffortDistance.valueOf(e.distanceKey) }.getOrNull()?.let { it to e.seconds } }
@@ -228,3 +237,26 @@ private fun SplitsCard(splits: List<Split>, a: Activity, u: dev.gritmark.core.un
 
 private fun downsample(p: List<ChartPoint>, max: Int): List<ChartPoint> =
     if (p.size <= max) p else p.filterIndexed { i, _ -> i % (p.size / max + 1) == 0 } + p.last()
+
+@Composable
+private fun WorkoutStepsCard(steps: List<dev.gritmark.activity.workout.StepResult>, total: Int, u: dev.gritmark.core.units.UnitSystem) {
+    val wt = dev.gritmark.activity.workout.WorkoutText
+    SectionCard("Workout · ${steps.size} of $total steps", Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf("Step", "Time", "Dist", "Pace").forEachIndexed { i, h ->
+                Text(h, Modifier.weight(if (i == 0) 1.6f else 1f), style = MaterialTheme.typography.labelMedium, textAlign = if (i == 0) TextAlign.Start else TextAlign.End)
+            }
+        }
+        steps.forEach { r ->
+            val color = when (r.vsTarget) { -1 -> MaterialTheme.colorScheme.tertiary; 1 -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurface }
+            Row(Modifier.fillMaxWidth()) {
+                Text(listOfNotNull(r.step.rep?.substringBefore("/")?.removePrefix("Rep ")?.let { "#$it" }, r.step.type.title).joinToString(" "), Modifier.weight(1.6f))
+                Text(Format.clock(Math.round(r.seconds)), Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(wt.shortDistance(r.meters, u), Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(wt.paceValue(r.secPerKm, u).substringBefore(" "), Modifier.weight(1f), textAlign = TextAlign.End, color = color)
+            }
+            wt.pace(r.step.pace, u)?.let { Text("  target $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (steps.size < total) Text("${total - steps.size} step(s) not reached.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

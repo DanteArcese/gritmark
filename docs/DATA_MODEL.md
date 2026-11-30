@@ -14,6 +14,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 6 | training_plans, plan_sessions, plan_marks |
 | 7 | routine_set_targets; progression/superset columns on routine and workout exercises; set targets |
 | 8 | activities.isRace (race / time trial flag) |
+| 9 | run_workouts; activities.workoutJson, activities.workoutSkips |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -60,6 +61,12 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   fix is written immediately, so a recording survives the app being killed.
 - **PlannedRoute** (v5): id, name, createdAt, distanceMeters, points ("lat,lon;…"), source
   (DRAWN, GPX). Activity gains `plannedRouteId?` for the route followed.
+- **RunWorkout** (v9): id, name, steps (JSON of `RunWorkoutDef`: steps and repeat blocks, each
+  step a type, a time *or* distance and an optional pace target or zone), createdAt.
+  Activity gains `workoutJson?` (the workout as run, zone paces resolved at start) and
+  `workoutSkips?` (comma-separated moving-seconds marks where a step was skipped). Step progress
+  and per-step results are recomputed from the track, so they survive a restart
+  (`activity/workout/StepEngine.kt`). Auto-pause is off for workout recordings.
 - **BestEffort**: activityId, distanceKey (`K1`, `MILE`, `K5`, `K10`, `HALF`, `K20`, `K40`),
   seconds — fastest moving time over that distance inside the activity, computed on save.
 - Splits are computed on the fly from the stored track (`activity/track/Splits.kt`).

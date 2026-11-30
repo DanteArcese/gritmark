@@ -33,4 +33,17 @@ class MigrationTest {
         }
         room.close()
     }
+
+    @Test fun v8ToV9KeepsActivitiesAndAddsWorkouts() {
+        helper.createDatabase("$dbName-8", 8).use { db ->
+            db.execSQL("INSERT INTO activities (id, type, startedAt, endedAt, movingSeconds, distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes, source, isRace) VALUES (1, 'RUN', 1000, 2000, 600, 2000.0, 0.0, 3.3, 4.0, 'Run', '', 'GRITMARK', 1)")
+        }
+        helper.runMigrationsAndValidate("$dbName-8", 9, true).use { db ->
+            db.query("SELECT title, isRace, workoutJson, workoutSkips FROM activities WHERE id = 1").use { c ->
+                c.moveToFirst(); assertEquals("Run", c.getString(0)); assertEquals(1, c.getInt(1))
+                assertEquals(true, c.isNull(2)); assertEquals(true, c.isNull(3))
+            }
+            db.execSQL("INSERT INTO run_workouts (name, steps, createdAt) VALUES ('Intervals', '{}', 1)")
+        }
+    }
 }
