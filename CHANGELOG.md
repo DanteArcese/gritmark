@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.14 — Route planner upgrades
+- Search for a place or address (OpenStreetMap via Photon) and jump the map there.
+- "My location" button and a dot showing where you are.
+- Follow roads: taps are joined along roads and trails for your activity (BRouter), with a
+  straight line as fallback when offline. Undo, back to start and out & back keep the roads.
+- Routes screen links to brouter-web for bigger plans; open or share its GPX with Gritmark to
+  import it in one tap.
+
 ## 0.13 — Body measurements (#7)
 - Log waist, neck, hips, chest, arm, thigh and body fat on any date (cm or inches); edit and
   delete entries.

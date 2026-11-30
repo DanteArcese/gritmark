@@ -53,3 +53,32 @@ object GpxReader {
 
     private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 }
+
+/**
+ * A route being drawn: the points you tapped ([waypoints]) and the path between each pair
+ * ([legs]; a straight line, or a path along roads from the routing service).
+ */
+data class RouteDraft(val waypoints: List<Pair<Double, Double>> = emptyList(), val legs: List<List<Pair<Double, Double>>> = emptyList()) {
+    /** The full line: every leg joined, without repeating the shared points. */
+    val path: List<Pair<Double, Double>> get() =
+        if (legs.isEmpty()) waypoints else legs.flatMapIndexed { i, leg -> if (i == 0) leg else leg.drop(1) }
+
+    fun add(p: Pair<Double, Double>, leg: List<Pair<Double, Double>>? = null): RouteDraft =
+        if (waypoints.isEmpty()) copy(waypoints = listOf(p))
+        else RouteDraft(waypoints + p, legs + listOf(leg?.let { fixEnds(it, waypoints.last(), p) } ?: listOf(waypoints.last(), p)))
+
+    fun undo(): RouteDraft = RouteDraft(waypoints.dropLast(1), legs.dropLast(1))
+
+    /** Retraces the whole route back to the start. */
+    fun outAndBack(): RouteDraft = if (waypoints.size < 2) this
+        else RouteDraft(waypoints + waypoints.dropLast(1).reversed(), legs + legs.reversed().map { it.reversed() })
+
+    /** The routing service snaps ends onto the nearest way; keep the tapped points as the ends. */
+    private fun fixEnds(leg: List<Pair<Double, Double>>, a: Pair<Double, Double>, b: Pair<Double, Double>) =
+        (if (leg.first() == a) leg else listOf(a) + leg).let { if (it.last() == b) it else it + b }
+
+    companion object {
+        /** An existing route: its points as straight-line waypoints. */
+        fun of(points: List<Pair<Double, Double>>) = RouteDraft(points, points.zipWithNext { a, b -> listOf(a, b) })
+    }
+}

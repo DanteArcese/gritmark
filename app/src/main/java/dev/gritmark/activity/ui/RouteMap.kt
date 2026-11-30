@@ -38,6 +38,13 @@ fun RouteMap(
     waypoints: Boolean = false,
     center: Pair<Double, Double>? = null,
     zoom: Double = 16.0,
+    /** Dots to draw instead of every planned point (the tapped waypoints of a snapped route). */
+    markers: List<Pair<Double, Double>>? = null,
+    /** The phone's position, drawn as a blue dot. */
+    here: Pair<Double, Double>? = null,
+    /** Move the map to [focus] whenever [focusKey] changes (search result, my location). */
+    focus: Pair<Double, Double>? = null,
+    focusKey: Int = 0,
 ) {
     val context = LocalContext.current
     val tap by rememberUpdatedState(onTap)
@@ -56,6 +63,7 @@ fun RouteMap(
         })
     }
     val fitted = remember { booleanArrayOf(false) }
+    val lastFocus = remember { intArrayOf(0) }
     DisposableEffect(Unit) { map.onResume(); onDispose { map.onPause(); map.onDetach() } }
 
     // osmdroid can paint outside its bounds inside Compose; clip it to its box.
@@ -68,7 +76,8 @@ fun RouteMap(
             outlinePaint.strokeWidth = 9f
             if (onTap == null) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(24f, 16f), 0f)
         }
-        if (waypoints && planned.isNotEmpty()) m.overlays += WaypointDots(planned, m.context.resources.displayMetrics.density)
+        if (waypoints && planned.isNotEmpty()) m.overlays += WaypointDots(markers ?: planned, m.context.resources.displayMetrics.density)
+        here?.let { m.overlays += HereDot(it, m.context.resources.displayMetrics.density) }
         val segments = mutableListOf<MutableList<GeoPoint>>(mutableListOf())
         route.forEach { p -> if (p == null) segments.add(mutableListOf()) else segments.last().add(GeoPoint(p.first, p.second)) }
         segments.filter { it.size >= 2 }.forEach { pts ->
@@ -80,6 +89,10 @@ fun RouteMap(
         }
         val recorded = segments.flatten()
         val all = recorded + planned.map { GeoPoint(it.first, it.second) }
+        if (focus != null && focusKey != lastFocus[0]) {
+            lastFocus[0] = focusKey; fitted[0] = true
+            m.controller.setZoom(maxOf(m.zoomLevelDouble, 16.0)); m.controller.animateTo(GeoPoint(focus.first, focus.second))
+        }
         when {
             follow && recorded.isNotEmpty() -> m.controller.setCenter(recorded.last())
             !fitted[0] && all.size >= 2 -> { fitted[0] = true; m.post { m.zoomToBoundingBox(BoundingBox.fromGeoPoints(all).increaseByScale(1.3f), false) } }
@@ -107,5 +120,22 @@ private class WaypointDots(private val points: List<Pair<Double, Double>>, densi
             c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), radius, fill)
             c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), radius, ring)
         }
+    }
+}
+
+/** "You are here": a blue dot with a white ring. */
+private class HereDot(private val at: Pair<Double, Double>, density: Float) : Overlay() {
+    private val radius = 8f * density
+    private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(33, 118, 255) }
+    private val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; color = Color.WHITE; strokeWidth = 3f * density
+    }
+    private val pt = android.graphics.Point()
+
+    override fun draw(c: android.graphics.Canvas, map: MapView, shadow: Boolean) {
+        if (shadow) return
+        map.projection.toPixels(GeoPoint(at.first, at.second), pt)
+        c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), radius, fill)
+        c.drawCircle(pt.x.toFloat(), pt.y.toFloat(), radius, ring)
     }
 }

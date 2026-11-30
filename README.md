@@ -50,7 +50,8 @@ No account. No server. No ads.
 - 🛰️ **Screen-off recording** – foreground service with pause, auto-pause and crash recovery
 - 📈 **Clean numbers** – accuracy filtering, smoothing, splits per km/mi and elevation gain
 - 🗺️ **Route maps** – OpenStreetMap, no API key; export any activity as GPX
-- 🧭 **Route planning** – sketch a route on the map or import GPX, then follow it while recording
+- 🧭 **Route planning** – search a place, start from your location, tap points that follow roads
+  and trails, or import GPX from any planner; then follow it while recording
 - 🔁 **Structured runs** – intervals, tempo and long runs with steps, repeats and pace targets;
   beeps, buzzes and spoken cues with the screen off ([format](docs/RUN_WORKOUT_FORMAT.md))
 - 🎯 **Race goal** – target time and pace, current best or prediction, countdown, and training
@@ -92,7 +93,9 @@ After that, updates install automatically — but never while you're using the a
 
 - Everything you log lives in a database on your phone. There is no Gritmark server or account.
 - Food searches send only the search text to USDA; barcode lookups send only the barcode to
-  Open Food Facts. Update checks only ask GitHub for the latest release. Your diary, workouts,
+  Open Food Facts. In the route planner, place search sends only the typed text (and the map's
+  centre, to rank nearby places) to Photon, and "Follow roads" sends only the two points being
+  joined to BRouter. Update checks only ask GitHub for the latest release. Your diary, workouts,
   routes and body data never leave the phone unless you export them or turn on Health Connect.
 - Android cloud backup is switched off for Gritmark on purpose; use **Settings → Backup** to keep
   your own copy.
@@ -137,6 +140,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **App code:** [GNU AGPL v3.0 or later](LICENSE)
 - **Food data:** [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain) and
   [Open Food Facts](https://world.openfoodfacts.org/) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/))
-- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; place search by
+  [Photon](https://photon.komoot.io/), routing by [BRouter](https://brouter.de/)
 
 Gritmark is an independent project and isn't affiliated with any other fitness app.

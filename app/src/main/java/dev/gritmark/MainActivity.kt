@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
                         val plan = Regex("\"(sessions|schedule)\"\\s*:|\"gritmark\"\\s*:\\s*\"plan\"").containsMatchIn(it)
                         val runs = Regex("\"gritmark\"\\s*:\\s*\"run-workouts\"|\"(repeat|pace|warmup|cooldown)\"\\s*:").containsMatchIn(it)
                         when {
+                            it.contains("<gpx", ignoreCase = true) -> dev.gritmark.core.ui.nav.ImportTarget.GPX
                             plan -> dev.gritmark.core.ui.nav.ImportTarget.PLAN
                             runs -> dev.gritmark.core.ui.nav.ImportTarget.RUN_WORKOUTS
                             else -> dev.gritmark.core.ui.nav.ImportTarget.ROUTINES
@@ -62,6 +63,10 @@ class MainActivity : ComponentActivity() {
 
     /** Text shared to Gritmark (Share → Gritmark), e.g. routines written by an assistant. */
     private fun sharedText(i: android.content.Intent?): String? {
+        if (i?.action == android.content.Intent.ACTION_VIEW) {
+            val uri = i.data ?: return null
+            return runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+        }
         if (i?.action != android.content.Intent.ACTION_SEND) return null
         i.getStringExtra(android.content.Intent.EXTRA_TEXT)?.let { return it }
         val uri = androidx.core.content.IntentCompat.getParcelableExtra(i, android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java) ?: return null

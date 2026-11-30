@@ -1,0 +1,5 @@
+{"features":[
+ {"geometry":{"coordinates":[8.5417,47.3769],"type":"Point"},"type":"Feature","properties":{"osm_type":"N","name":"Zürich HB","street":"Bahnhofplatz","city":"Zürich","postcode":"8001","country":"Switzerland","osm_key":"railway"}},
+ {"geometry":{"coordinates":[-122.4194,37.7749],"type":"Point"},"type":"Feature","properties":{"street":"Market Street","housenumber":"1","city":"San Francisco","state":"California","country":"United States"}},
+ {"geometry":{"coordinates":[1.0],"type":"Point"},"type":"Feature","properties":{"name":"Broken"}}
+],"type":"FeatureCollection"}
