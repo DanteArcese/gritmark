@@ -123,6 +123,7 @@ interface WorkoutDao {
     suspend fun lastSets(exerciseId: Long): List<WorkoutSet>
 
     @Insert suspend fun insert(w: Workout): Long
+    @Query("SELECT startedAt FROM workouts") suspend fun startTimes(): List<Long>
     @Update suspend fun update(w: Workout)
     @Delete suspend fun delete(w: Workout)
 

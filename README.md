@@ -34,6 +34,8 @@ No account. No server. No ads.
 - 🏋️ **Exercise library** – 100+ exercises by muscle and equipment, plus your own
 - 📋 **Routines** – reorderable exercises with sets × rep range and rest targets; import/export as
   JSON ([format](docs/ROUTINE_FORMAT.md)) — even from an AI assistant via Share → Gritmark
+- 📥 **History import** – bring workouts over from Strong, Hevy or any CSV
+  ([format](docs/HISTORY_IMPORT.md))
 - ✍️ **Live workouts** – last time's numbers next to every set, warm-up flag, RPE and notes
 - 📈 **Progression** – per-set targets (top set + back-offs, AMRAP, RPE), supersets, suggested
   weights with the reason, and deload prompts

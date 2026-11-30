@@ -86,6 +86,7 @@ fun TrainScreen(nav: NavController, onSettings: () -> Unit, vm: TrainViewModel =
                 androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
                     androidx.compose.material3.DropdownMenuItem({ Text("Training plans") }, onClick = { menu = false; nav.navigate(dev.gritmark.plan.ui.PlansRoute) })
                     androidx.compose.material3.DropdownMenuItem({ Text("Import routines") }, onClick = { menu = false; nav.navigate(RoutineImportRoute) })
+                    androidx.compose.material3.DropdownMenuItem({ Text("Import history") }, onClick = { menu = false; nav.navigate(dev.gritmark.workout.history.HistoryImportRoute) })
                     androidx.compose.material3.DropdownMenuItem({ Text("Export routines") }, enabled = routines.isNotEmpty(), onClick = {
                         menu = false; exporter.launch("gritmark-routines-${java.time.LocalDate.now()}.json")
                     })

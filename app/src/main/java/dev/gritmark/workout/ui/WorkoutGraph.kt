@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 
 fun NavGraphBuilder.workoutGraph(nav: NavController) {
     composable<ExerciseLibraryRoute> { ExerciseLibraryScreen(nav) }
+    composable<dev.gritmark.workout.history.HistoryImportRoute> { dev.gritmark.workout.history.HistoryImportScreen(nav) }
     composable<ExerciseEditRoute> { ExerciseEditScreen(nav) }
     composable<ExerciseDetailRoute> { ExerciseDetailScreen(nav) }
     composable<RoutineEditRoute> { RoutineEditScreen(nav) }

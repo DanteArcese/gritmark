@@ -3,6 +3,13 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.12 — Import lifting history (#8)
+- Train → ⋮ → Import history: Strong, Hevy and a generic CSV (`docs/HISTORY_IMPORT.md`).
+- Preview with workouts, sets, date range and exercise matching; map unmatched names to a
+  library exercise or create custom ones. kg / lb handled per file or per row.
+- Imported sessions feed history, records, charts and "last time"; re-importing a file adds
+  nothing. Liftoff support waits on a sample export.
+
 ## 0.11 — Reminders (#6)
 - Settings → Reminders: training (chosen weekdays and time; uses today's plan session when you
   follow a plan), an evening missed-session nudge, weigh-in, food log (fewer than N entries) and

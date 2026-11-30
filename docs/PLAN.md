@@ -77,7 +77,7 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 ## 10. Owner feature requests (GitHub issues)
 - [x] #2 Training plans (dated multi-week schedule, Today card, week view, JSON import/export).
 - [x] #4 Lifting progression · [x] #5 Running goal · [x] #3 Structured runs · [x] #6 Reminders ·
-      [ ] #8 History import (needs a Liftoff export sample) · [ ] #7 Body measurements
+      [~] #8 History import (Strong, Hevy, generic CSV done; Liftoff needs an export sample; FIT runs not yet) · [ ] #7 Body measurements
 
 ## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
 Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.
