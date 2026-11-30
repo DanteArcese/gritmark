@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="64" viewBox="0 0 216 64" role="img" aria-label="Download the Android APK">
+  <rect width="216" height="64" rx="12" fill="#1C1B1F"/>
+  <rect x="0.5" y="0.5" width="215" height="63" rx="11.5" fill="none" stroke="#3A3A3E"/>
+  <g transform="translate(18 14)" fill="#3DDC84">
+    <path d="M6 14a12 11 0 0 1 24 0z"/>
+    <circle cx="13" cy="9" r="1.6" fill="#1C1B1F"/><circle cx="23" cy="9" r="1.6" fill="#1C1B1F"/>
+    <rect x="6" y="16" width="24" height="17" rx="3"/>
+    <rect x="0" y="16" width="4" height="12" rx="2"/><rect x="32" y="16" width="4" height="12" rx="2"/>
+    <path d="M10 2l3 5M26 2l-3 5" stroke="#3DDC84" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <text x="66" y="27" font-family="Roboto, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#BDBDC2" letter-spacing="0.5">DOWNLOAD THE</text>
+  <text x="66" y="48" font-family="Roboto, 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="700" fill="#FFFFFF">Android APK</text>
+</svg>

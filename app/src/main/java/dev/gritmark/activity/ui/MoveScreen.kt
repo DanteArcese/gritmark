@@ -1,0 +1,283 @@
+package dev.gritmark.activity.ui
+
+import android.Manifest
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.activity.data.Activity
+import dev.gritmark.activity.data.ActivityRepository
+import dev.gritmark.activity.record.RecordingController
+import dev.gritmark.activity.track.ActivityType
+import dev.gritmark.core.health.HealthConnectManager
+import dev.gritmark.core.settings.SettingsRepository
+import dev.gritmark.core.settings.UserSettings
+import dev.gritmark.core.time.Dates
+import dev.gritmark.core.ui.components.SectionCard
+import dev.gritmark.core.ui.components.StatBlock
+import dev.gritmark.core.ui.nav.TabTopBar
+import dev.gritmark.core.units.Format
+import dev.gritmark.core.units.UnitSystem
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import javax.inject.Inject
+
+@HiltViewModel
+class MoveViewModel @Inject constructor(
+    private val repo: ActivityRepository,
+    private val recorder: RecordingController,
+    settings: SettingsRepository,
+    val health: HealthConnectManager,
+    val plannedRun: dev.gritmark.plan.ui.PlannedRunInbox,
+    val links: dev.gritmark.core.remind.ReminderLinks,
+    private val runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
+) : ViewModel() {
+    val workouts = runWorkouts.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val activities = repo.observeFinished().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val routes = repo.observeRoutes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val live = recorder.stats
+    val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
+
+    init { viewModelScope.launch { recorder.restore() } }
+
+    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, then: () -> Unit) = viewModelScope.launch {
+        val def = workoutId?.let { runWorkouts.get(it)?.def() }?.let { runWorkouts.prepare(it) }
+        recorder.start(type, routeId, workout = def); then()
+    }
+    fun import(done: (Int) -> Unit) = viewModelScope.launch { done(repo.importFromHealthConnect()) }
+}
+
+data class Totals(val count: Int, val meters: Double, val seconds: Long, val climb: Double)
+
+fun totals(list: List<Activity>) = Totals(list.size, list.sumOf { it.distanceMeters }, list.sumOf { it.movingSeconds }, list.sumOf { it.elevationGainMeters })
+
+@Composable
+fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = hiltViewModel()) {
+    val list by vm.activities.collectAsStateWithLifecycle()
+    val live by vm.live.collectAsStateWithLifecycle()
+    val s by vm.settings.collectAsStateWithLifecycle()
+    var type by remember { mutableStateOf(ActivityType.RUN) }
+    val routes by vm.routes.collectAsStateWithLifecycle()
+    var routeId by remember { mutableStateOf<Long?>(null) }
+    var routeMenu by remember { mutableStateOf(false) }
+    val workouts by vm.workouts.collectAsStateWithLifecycle()
+    var workoutId by remember { mutableStateOf<Long?>(null) }
+    var workoutMenu by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var denied by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val permissions = buildList {
+        add(Manifest.permission.ACCESS_FINE_LOCATION); add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+    }.toTypedArray()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId, workoutId) { nav.navigate(RecordingRoute) } }
+        else denied = true
+    }
+    // "Start run" from a launcher shortcut or the widget.
+    val startRun by vm.links.startRun.collectAsStateWithLifecycle()
+    LaunchedEffect(startRun) {
+        if (startRun) { vm.links.startRun.value = false; type = ActivityType.RUN; if (live == null) launcher.launch(permissions) }
+    }
+    val hcLauncher = rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { vm.import { n -> scope.launch { snackbar.showSnackbar(if (n == 0) "No new activities found" else "Imported $n activities") } } }
+
+    Scaffold(
+        topBar = {
+            TabTopBar("Move", onSettings) {
+                IconButton(onClick = { nav.navigate(RoutesRoute) }) { Icon(Icons.Filled.Map, "Routes") }
+                IconButton(onClick = { nav.navigate(PersonalBestsRoute) }) { Icon(Icons.Filled.EmojiEvents, "Personal bests") }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Run workouts") }, onClick = { menu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
+                        DropdownMenuItem({ Text("Import from Health Connect") }, onClick = {
+                            menu = false
+                            if (vm.health.status() == dev.gritmark.core.health.HealthConnectStatus.AVAILABLE) hcLauncher.launch(vm.health.permissions)
+                            else scope.launch { snackbar.showSnackbar("Health Connect isn't available") }
+                        })
+                    }
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { p ->
+        LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                val l = live
+                if (l != null) {
+                    Card(
+                        Modifier.fillMaxWidth().clickable { nav.navigate(RecordingRoute) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    ) {
+                        ListItem(
+                            headlineContent = { Text("${l.type.title} ${if (l.status.name == "PAUSED") "paused" else "in progress"}") },
+                            supportingContent = { Text("${Format.distance(l.distanceMeters, s.unitSystem)} · ${Format.clock(l.movingSeconds)} · tap to open") },
+                            leadingContent = { Icon(Icons.Filled.PlayArrow, null) },
+                        )
+                    }
+                } else SectionCard(null) {
+                    val planned by vm.plannedRun.pending.collectAsStateWithLifecycle()
+                    planned?.let { pr ->
+                        LaunchedEffect(pr) { type = ActivityType.RUN; pr.runWorkoutId?.let { workoutId = it } }
+                        Text("Planned: ${pr.title}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        if (pr.description.isNotBlank()) Text(pr.description, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { vm.plannedRun.pending.value = null }) { Text("Dismiss") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ActivityType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.title) }) }
+                    }
+                    Box {
+                        val chosen = routes.firstOrNull { it.id == routeId }
+                        TextButton(onClick = { routeMenu = true }) {
+                            Text(if (chosen != null) "Route: ${chosen.name} (${Format.distance(chosen.distanceMeters, s.unitSystem)})" else "Route: none")
+                        }
+                        DropdownMenu(routeMenu, { routeMenu = false }) {
+                            DropdownMenuItem({ Text("No route") }, onClick = { routeId = null; routeMenu = false })
+                            routes.forEach { r ->
+                                DropdownMenuItem({ Text("${r.name} · ${Format.distance(r.distanceMeters, s.unitSystem)}") }, onClick = { routeId = r.id; routeMenu = false })
+                            }
+                            DropdownMenuItem({ Text("Plan or import a route…") }, onClick = { routeMenu = false; nav.navigate(RoutesRoute) })
+                        }
+                    }
+                    Box {
+                        val chosen = workouts.firstOrNull { it.id == workoutId }
+                        TextButton(onClick = { workoutMenu = true }) { Text(if (chosen != null) "Workout: ${chosen.name}" else "Workout: free run") }
+                        DropdownMenu(workoutMenu, { workoutMenu = false }) {
+                            DropdownMenuItem({ Text("Free run (no steps)") }, onClick = { workoutId = null; workoutMenu = false })
+                            workouts.forEach { w -> DropdownMenuItem({ Text(w.name) }, onClick = { workoutId = w.id; workoutMenu = false }) }
+                            DropdownMenuItem({ Text("Create or import workouts…") }, onClick = { workoutMenu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
+                        }
+                    }
+                    Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("Start ${type.title.lowercase()}") }
+                    if (denied) Text("Gritmark needs precise location to record a route. Allow it in the app's settings.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item { BatteryCard() }
+            item { dev.gritmark.activity.goal.RunningGoalCard(nav, showPrompt = true, withChart = false) }
+            val finished = list
+            if (finished != null && finished.isNotEmpty()) {
+                item { TotalsCard(finished, s.unitSystem) }
+            }
+            item { Text("History", style = MaterialTheme.typography.titleMedium) }
+            if (finished != null && finished.isEmpty()) item {
+                Text("Your runs, rides, walks and hikes will show up here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(finished.orEmpty(), key = { it.id }) { a -> ActivityRow(a, s.unitSystem) { nav.navigate(ActivityDetailRoute(a.id)) } }
+            item { androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun BatteryCard() {
+    val context = LocalContext.current
+    val pm = context.getSystemService(PowerManager::class.java)
+    var ignoring by remember { mutableStateOf(pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true) }
+    LaunchedEffect(Unit) { ignoring = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true }
+    if (ignoring) return
+    SectionCard("Keep recording reliable") {
+        Text("Some phones stop GPS apps in the background. Let Gritmark run without battery restrictions so recordings aren't cut short.", style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = {
+            @android.annotation.SuppressLint("BatteryLife")
+            val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
+            runCatching { context.startActivity(i) }.onFailure { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            ignoring = true
+        }) { Text("Allow") }
+    }
+}
+
+@Composable
+private fun TotalsCard(all: List<Activity>, u: UnitSystem) {
+    val today = LocalDate.now()
+    val weekStart = Dates.startOfDay(today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+    val monthStart = Dates.startOfDay(today.withDayOfMonth(1))
+    var month by remember { mutableStateOf(false) }
+    val from = if (month) monthStart else weekStart
+    SectionCard(null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!month, { month = false }, { Text("This week") })
+            FilterChip(month, { month = true }, { Text("This month") })
+        }
+        ActivityType.entries.forEach { t ->
+            val tt = totals(all.filter { it.type == t && it.startedAt >= from })
+            if (tt.count > 0) {
+                Text(t.title + "s", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    StatBlock("Distance", Format.distance(tt.meters, u))
+                    StatBlock("Time", Format.clock(tt.seconds))
+                    StatBlock("Climb", Format.elevation(tt.climb, u))
+                    StatBlock("Count", tt.count.toString())
+                }
+            }
+        }
+        if (all.none { it.startedAt >= from }) Text("Nothing yet ${if (month) "this month" else "this week"}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun ActivityRow(a: Activity, u: UnitSystem, onClick: () -> Unit) {
+    ListItem(
+        overlineContent = { Text("${Dates.day(a.startedAt)} · ${a.type.title}") },
+        headlineContent = { Text(a.title) },
+        supportingContent = { Text("${Format.distance(a.distanceMeters, u)} · ${Format.clock(a.movingSeconds)} · ${paceOrSpeed(a.type, a.avgSpeedMps, u)}") },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+    HorizontalDivider()
+}

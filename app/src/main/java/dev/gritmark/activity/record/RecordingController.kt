@@ -1,0 +1,243 @@
+package dev.gritmark.activity.record
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.gritmark.activity.data.Activity
+import dev.gritmark.activity.data.ActivityRepository
+import dev.gritmark.activity.data.TrackPoint
+import dev.gritmark.activity.track.ActivityType
+import dev.gritmark.activity.track.GpsSample
+import dev.gritmark.activity.track.TrackAccumulator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class RecordingStatus { RECORDING, PAUSED }
+
+data class LiveStats(
+    val activityId: Long,
+    val type: ActivityType,
+    val status: RecordingStatus,
+    val startedAt: Long,
+    val movingSeconds: Long,
+    val distanceMeters: Double,
+    val currentSpeedMps: Double,
+    val averageSpeedMps: Double,
+    val elevationGainMeters: Double,
+    val autoPaused: Boolean,
+    val gpsAccuracy: Double?,
+    /** (lat, lon) per accepted point, segments separated by null. */
+    val route: List<Pair<Double, Double>?>,
+    /** The planned route being followed, if any. */
+    val planned: List<Pair<Double, Double>> = emptyList(),
+    val plannedName: String? = null,
+    val workout: WorkoutLive? = null,
+) {
+    /** Distance left on the planned route from the current position, or null without a plan. */
+    val remainingMeters: Double? get() {
+        if (planned.size < 2) return null
+        val here = route.lastOrNull { it != null } ?: return dev.gritmark.activity.track.RoutePlan.distance(planned)
+        return dev.gritmark.activity.track.RoutePlan.remaining(planned, here.first, here.second)
+    }
+}
+
+/** Where a structured workout stands right now. */
+data class WorkoutLive(
+    val name: String,
+    val steps: List<dev.gritmark.activity.workout.FlatStep>,
+    val progress: dev.gritmark.activity.workout.StepProgress,
+    /** Distance and moving time so far in the current step. */
+    val stepMeters: Double,
+    val stepSeconds: Double,
+) {
+    val current get() = steps.getOrNull(progress.index)
+    val next get() = steps.getOrNull(progress.index + 1)
+    val stepSecPerKm: Double? get() = if (stepMeters > 20) stepSeconds / (stepMeters / 1000) else null
+}
+
+/**
+ * Owns the recording in progress. The foreground service feeds it GPS fixes; screens observe
+ * [stats]. Every accepted fix is written to the database immediately, so a killed process can
+ * be restored with [restore] by replaying the stored points.
+ */
+@Singleton
+class RecordingController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repo: ActivityRepository,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val lock = Mutex()
+    private var acc: TrackAccumulator? = null
+    private var activity: Activity? = null
+    private var status = RecordingStatus.RECORDING
+    private var lastAccuracy: Double? = null
+    private var planned: List<Pair<Double, Double>> = emptyList()
+    private var plannedName: String? = null
+    private val route = mutableListOf<Pair<Double, Double>?>()
+    private var workoutName: String? = null
+    private var steps: List<dev.gritmark.activity.workout.FlatStep> = emptyList()
+    private val skips = mutableListOf<Double>()
+
+    private val _stats = MutableStateFlow<LiveStats?>(null)
+    val stats: StateFlow<LiveStats?> = _stats
+
+    /** [workout] should already have zone paces resolved (RunWorkoutRepository.prepare). */
+    suspend fun start(
+        type: ActivityType, plannedRouteId: Long? = null, now: Long = System.currentTimeMillis(),
+        workout: dev.gritmark.activity.workout.RunWorkoutDef? = null,
+    ): Long = lock.withLock {
+        activity?.let { return@withLock it.id }
+        val id = repo.create(type, now, plannedRouteId, workout)
+        loadPlan(plannedRouteId)
+        activity = repo.get(id)
+        loadWorkout(activity!!)
+        acc = TrackAccumulator(type, autoPause = activity!!.autoPause)
+        status = RecordingStatus.RECORDING
+        route.clear(); lastAccuracy = null
+        publish()
+        startService()
+        id
+    }
+
+    /** After process death: rebuild from the database, paused, so the user can resume or finish. */
+    suspend fun restore(): Boolean = lock.withLock {
+        if (activity != null) return@withLock true
+        val a = repo.recording() ?: return@withLock false
+        val pts = repo.points(a.id)
+        activity = a
+        loadPlan(a.plannedRouteId)
+        loadWorkout(a)
+        acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause).also { it.pause() }
+        route.clear()
+        var seg = pts.firstOrNull()?.segment
+        pts.forEach { p -> if (p.segment != seg) { route += null; seg = p.segment }; route += p.lat to p.lon }
+        status = RecordingStatus.PAUSED
+        publish()
+        true
+    }
+
+    /** Fixes are queued and handled by one consumer so they're processed strictly in order. */
+    private val fixes = Channel<GpsSample>(Channel.UNLIMITED)
+
+    init {
+        scope.launch { for (s in fixes) handle(s) }
+    }
+
+    fun onLocation(s: GpsSample) { fixes.trySend(s) }
+
+    private suspend fun handle(s: GpsSample) = lock.withLock {
+        val a = activity ?: return@withLock
+        val tracker = acc ?: return@withLock
+        lastAccuracy = s.accuracy
+        if (status != RecordingStatus.RECORDING) { publish(); return@withLock }
+        val wasEmpty = tracker.points.isEmpty()
+        val segBefore = tracker.points.lastOrNull()?.segment
+        if (tracker.add(s)) {
+            val seg = tracker.points.last().segment
+            if (!wasEmpty && seg != segBefore) route += null
+            route += s.lat to s.lon
+            repo.addPoint(TrackPoint(activityId = a.id, timestamp = s.time, lat = s.lat, lon = s.lon, altitudeMeters = s.altitude, accuracyMeters = s.accuracy, speedMps = s.speed, segment = seg))
+        }
+        publish()
+    }
+
+    fun pause() = scope.launch {
+        lock.withLock { acc?.pause(); status = RecordingStatus.PAUSED; publish() }
+    }
+
+    fun resume() = scope.launch {
+        lock.withLock {
+            if (activity == null) return@withLock
+            status = RecordingStatus.RECORDING
+            publish()
+        }
+        startService() // no-op if running; restarts it after a restore
+    }
+
+    /** Saves the activity. Returns its id, or null if too little was recorded (then it's deleted). */
+    suspend fun finish(): Long? {
+        val id = lock.withLock {
+            val a = activity ?: return null
+            reset(); a.id
+        }
+        stopService()
+        return repo.finish(id)?.id
+    }
+
+    suspend fun discard() {
+        val id = lock.withLock { val a = activity ?: return; reset(); a.id }
+        stopService()
+        repo.discard(id)
+    }
+
+    /** Ends the current workout step now and moves to the next one. */
+    fun skipStep() = scope.launch {
+        lock.withLock {
+            val a = activity ?: return@withLock
+            val t = acc ?: return@withLock
+            if (steps.isEmpty()) return@withLock
+            skips += t.movingMs / 1000.0
+            repo.setSkips(a.id, skips)
+            publish()
+        }
+    }
+
+    private fun loadWorkout(a: Activity) {
+        val def = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)
+        workoutName = def?.name
+        steps = def?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
+        skips.clear(); skips += dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips)
+    }
+
+    private suspend fun loadPlan(id: Long?) {
+        val r = id?.let { repo.route(it) }
+        planned = r?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
+        plannedName = r?.name
+    }
+
+    private fun reset() {
+        activity = null; acc = null; route.clear(); planned = emptyList(); plannedName = null
+        workoutName = null; steps = emptyList(); skips.clear(); _stats.value = null
+    }
+
+    private fun workoutLive(t: TrackAccumulator): WorkoutLive? {
+        if (steps.isEmpty()) return null
+        val m = ArrayList<Double>(t.points.size + 1); val s = ArrayList<Double>(t.points.size + 1)
+        m += 0.0; s += 0.0
+        t.points.forEach { m += it.distance; s += it.movingMs / 1000.0 }
+        val p = dev.gritmark.activity.workout.StepEngine.progress(steps, m, s, skips)
+        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, t.movingMs / 1000.0 - p.startSeconds)
+    }
+
+    private fun publish() {
+        val a = activity ?: return
+        val t = acc ?: return
+        _stats.value = LiveStats(
+            activityId = a.id, type = a.type, status = status, startedAt = a.startedAt,
+            movingSeconds = t.movingMs / 1000, distanceMeters = t.distance,
+            currentSpeedMps = if (status == RecordingStatus.RECORDING) t.currentSpeed() else 0.0,
+            averageSpeedMps = t.averageSpeed(), elevationGainMeters = t.elevationGain,
+            autoPaused = t.autoPaused && status == RecordingStatus.RECORDING,
+            gpsAccuracy = lastAccuracy, route = route.toList(),
+            planned = planned, plannedName = plannedName,
+            workout = workoutLive(t),
+        )
+    }
+
+    private fun startService() =
+        ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
+
+    private fun stopService() {
+        context.startService(Intent(context, RecordingService::class.java).setAction(RecordingService.ACTION_STOP))
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- track-length = 412 filtered ascend = 3 plain-ascend = 2 cost=520 energy=.0kwh time=1m48s -->
+<gpx xmlns="http://www.topografix.com/GPX/1/1" creator="BRouter-1.7.7" version="1.1">
+ <trk>
+  <name>brouter_trekking_0</name>
+  <trkseg>
+   <trkpt lon="8.541700" lat="47.376900"><ele>408.0</ele></trkpt>
+   <trkpt lon="8.542100" lat="47.377300"><ele>408.5</ele></trkpt>
+   <trkpt lon="8.543000" lat="47.377800"><ele>409.0</ele></trkpt>
+   <trkpt lon="8.544100" lat="47.378200"><ele>410.0</ele></trkpt>
+  </trkseg>
+ </trk>
+</gpx>

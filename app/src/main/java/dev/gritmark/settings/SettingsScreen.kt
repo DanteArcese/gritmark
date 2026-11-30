@@ -1,0 +1,321 @@
+package dev.gritmark.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.core.backup.BackupManager
+import androidx.core.net.toUri
+import dev.gritmark.core.body.BodyRepository
+import dev.gritmark.core.update.ReleaseInfo
+import dev.gritmark.core.update.UpdateManager
+import dev.gritmark.core.update.UpdateState
+import dev.gritmark.core.health.HealthConnectManager
+import dev.gritmark.core.health.HealthConnectStatus
+import dev.gritmark.core.settings.SettingsRepository
+import dev.gritmark.core.settings.ThemeMode
+import dev.gritmark.core.settings.UserSettings
+import dev.gritmark.core.ui.components.NumberInputDialog
+import dev.gritmark.core.ui.nav.BackTopBar
+import dev.gritmark.core.units.Format
+import dev.gritmark.core.units.UnitSystem
+import dev.gritmark.core.units.Units
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val repo: SettingsRepository,
+    private val body: BodyRepository,
+    private val backups: BackupManager,
+    val health: HealthConnectManager,
+    val updates: UpdateManager,
+) : ViewModel() {
+    fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
+    fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
+    fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
+    fun checkUpdates() = viewModelScope.launch { updates.check() }
+    fun installUpdate(r: ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
+    val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    fun backup(out: java.io.OutputStream?) = viewModelScope.launch {
+        backupMessage.value = runCatching { out?.use { backups.backup(it) } ?: error("Couldn't open the file") }
+            .fold({ "Backup saved." }, { "Backup failed: ${it.message}" })
+    }
+
+    fun restore(input: java.io.InputStream?, restart: () -> Unit) = viewModelScope.launch {
+        runCatching { input?.use { backups.restore(it) } ?: error("Couldn't open the file") }
+            .onSuccess { restart() }
+            .onFailure { backupMessage.value = "Restore failed: ${it.message}" }
+    }
+    val healthGranted = health.granted
+    fun refreshHealth() = viewModelScope.launch { health.refreshGranted() }
+    val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
+    fun setUnits(v: UnitSystem) = viewModelScope.launch { repo.setUnitSystem(v) }
+    fun setTheme(v: ThemeMode) = viewModelScope.launch { repo.setThemeMode(v) }
+    fun setBodyWeight(kg: Double) = viewModelScope.launch { body.add(kg) }
+    fun setSessionGoal(n: Int) = viewModelScope.launch { repo.setWeeklySessionGoal(n) }
+    fun setDistanceGoal(m: Double) = viewModelScope.launch { repo.setWeeklyDistanceGoalM(m) }
+}
+
+@Composable
+fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    var editWeight by remember { mutableStateOf(false) }
+    var editSessions by remember { mutableStateOf(false) }
+    var editDistance by remember { mutableStateOf(false) }
+
+    Scaffold(topBar = { BackTopBar("Settings", onBack) }) { p ->
+        Column(Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState())) {
+            SettingHeader("Units")
+            ChipRow(UnitSystem.entries, s.unitSystem, { if (it == UnitSystem.METRIC) "Metric (kg, km)" else "Imperial (lb, mi)" }, vm::setUnits)
+
+            SettingHeader("Theme")
+            ChipRow(ThemeMode.entries, s.themeMode, { it.name.lowercase().replaceFirstChar(Char::uppercase) }, vm::setTheme)
+
+            SettingHeader("Body")
+            ListItem(
+                headlineContent = { Text("Body weight") },
+                supportingContent = { Text("Used for calorie burn estimates. Changing it logs a weigh-in.") },
+                trailingContent = { Text(Format.weight(s.bodyWeightKg, s.unitSystem)) },
+                modifier = Modifier.clickable { editWeight = true },
+            )
+
+            SettingHeader("Weekly goals")
+            ListItem(
+                headlineContent = { Text("Sessions per week") },
+                supportingContent = { Text("Workouts, runs, rides, walks and hikes") },
+                trailingContent = { Text(if (s.weeklySessionGoal > 0) s.weeklySessionGoal.toString() else "Off") },
+                modifier = Modifier.clickable { editSessions = true },
+            )
+            ListItem(
+                headlineContent = { Text("Distance per week") },
+                trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
+                modifier = Modifier.clickable { editDistance = true },
+            )
+
+            SettingHeader("Reminders")
+            ListItem(
+                headlineContent = { Text("Reminders") },
+                supportingContent = {
+                    val on = dev.gritmark.core.remind.ReminderType.entries.count { s.reminders.of(it).enabled }
+                    Text(if (on == 0) "Training, weigh-in, food log and weekly goal: all off" else "$on on")
+                },
+                modifier = Modifier.clickable(onClick = onReminders),
+            )
+
+            SettingHeader("Recording")
+            ListItem(
+                headlineContent = { Text("Voice cues") },
+                supportingContent = { Text("Speaks workout steps (and splits, if on) using the phone's text-to-speech. Steps also beep and vibrate.") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.voiceCues, onCheckedChange = vm::setVoiceCues) },
+            )
+            ListItem(
+                headlineContent = { Text("Announce splits") },
+                supportingContent = { Text("Every ${if (s.unitSystem == UnitSystem.METRIC) "kilometer" else "mile"}: distance, time and split pace") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.spokenSplits, onCheckedChange = vm::setSpokenSplits) },
+            )
+
+            SettingHeader("Health Connect")
+            HealthConnectSection(vm)
+
+            SettingHeader("Updates")
+            UpdatesSection(vm, s)
+
+            SettingHeader("Backup")
+            BackupSection(vm)
+
+            SettingHeader("Feedback")
+            ListItem(
+                headlineContent = { Text("Send feedback") },
+                supportingContent = { Text("Report a bug or suggest an idea; opens a pre-filled GitHub issue") },
+                modifier = Modifier.clickable(onClick = onFeedback),
+            )
+
+            SettingHeader("Privacy")
+            Text(
+                "All your data stays on this phone. Food searches send only the search text or barcode.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+    }
+    if (editWeight) {
+        NumberInputDialog(
+            title = "Body weight",
+            label = Units.weightUnit(s.unitSystem),
+            initial = Format.number(Units.weightFromKg(s.bodyWeightKg, s.unitSystem)),
+            onDismiss = { editWeight = false },
+            onConfirm = { vm.setBodyWeight(Units.weightToKg(it, s.unitSystem)); editWeight = false },
+        )
+    }
+    if (editSessions) NumberInputDialog("Sessions per week", "0 = off", s.weeklySessionGoal.toString(), { editSessions = false }) {
+        vm.setSessionGoal(it.toInt().coerceIn(0, 21)); editSessions = false
+    }
+    if (editDistance) NumberInputDialog(
+        "Distance per week", "${Units.distanceUnit(s.unitSystem)} (0 = off)",
+        Format.number(Units.distanceFromMeters(s.weeklyDistanceGoalM, s.unitSystem)), { editDistance = false },
+    ) { vm.setDistanceGoal((it * Units.metersPerDistanceUnit(s.unitSystem)).coerceAtLeast(0.0)); editDistance = false }
+}
+
+@Composable
+fun SettingHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o ->
+            FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) })
+        }
+    }
+}
+
+@Composable
+private fun HealthConnectSection(vm: SettingsViewModel) {
+    val granted by vm.healthGranted.collectAsStateWithLifecycle()
+    val status = remember { vm.health.status() }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { vm.refreshHealth() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshHealth() }
+    val have = vm.health.permissions.count { it in granted }
+    val total = vm.health.permissions.size
+    ListItem(
+        headlineContent = { Text("Sync with Health Connect") },
+        supportingContent = {
+            Text(
+                when (status) {
+                    HealthConnectStatus.AVAILABLE -> "$have of $total permissions granted. Gritmark writes workouts, activities, nutrition and weight."
+                    HealthConnectStatus.NEEDS_UPDATE -> "Update the Health Connect app to enable sync."
+                    HealthConnectStatus.UNAVAILABLE -> "Health Connect isn't available on this phone."
+                }
+            )
+        },
+        trailingContent = {
+            if (status == HealthConnectStatus.AVAILABLE && have < total) {
+                androidx.compose.material3.TextButton(onClick = { launcher.launch(vm.health.permissions) }) { Text("Connect") }
+            }
+        },
+    )
+}
+
+@Composable
+private fun BackupSection(vm: SettingsViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val message by vm.backupMessage.collectAsStateWithLifecycle()
+    var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    val create = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> if (uri != null) vm.backup(context.contentResolver.openOutputStream(uri)) }
+    val open = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> confirmRestore = uri }
+
+    ListItem(
+        headlineContent = { Text("Back up to a file") },
+        supportingContent = { Text("Everything you've logged, in one .zip. It isn't encrypted, so store it somewhere private.") },
+        modifier = Modifier.clickable { create.launch("gritmark-backup-${java.time.LocalDate.now()}.zip") },
+    )
+    ListItem(
+        headlineContent = { Text("Restore from a file") },
+        supportingContent = { Text("Replaces all data on this phone with the backup.") },
+        modifier = Modifier.clickable { open.launch(arrayOf("application/zip", "application/octet-stream")) },
+    )
+    message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
+    confirmRestore?.let { uri ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmRestore = null },
+            title = { Text("Replace all data?") },
+            text = { Text("Everything currently on this phone will be replaced by the backup. Gritmark will restart.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmRestore = null
+                    vm.restore(context.contentResolver.openInputStream(uri)) {
+                        val restart = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        context.startActivity(restart)
+                        Runtime.getRuntime().exit(0) // fresh process so Room and DataStore reopen the restored files
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun UpdatesSection(vm: SettingsViewModel, s: UserSettings) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val state by vm.updates.state.collectAsStateWithLifecycle()
+    var canInstall by remember { mutableStateOf(vm.updates.canInstall()) }
+    // Re-check after returning from the "Install unknown apps" screen.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { canInstall = vm.updates.canInstall(); onPauseOrDispose {} }
+
+    if (!vm.updates.supported) {
+        ListItem(
+            headlineContent = { Text("Version ${vm.updates.currentVersion}") },
+            supportingContent = { Text("This is a local build. Automatic updates work in the builds from GitHub Releases.") },
+        )
+        return
+    }
+    ListItem(
+        headlineContent = { Text("Update automatically") },
+        supportingContent = { Text("Checks GitHub every few hours and installs new versions when you're not using the app or recording. Only the version check goes to GitHub; none of your data.") },
+        trailingContent = { androidx.compose.material3.Switch(checked = s.autoUpdate, onCheckedChange = vm::setAutoUpdate) },
+    )
+    if (!canInstall) ListItem(
+        headlineContent = { Text("Allow Gritmark to install updates") },
+        supportingContent = { Text("One-time Android permission (\"Install unknown apps\").") },
+        modifier = Modifier.clickable {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+        },
+    )
+    val status = when (val st = state) {
+        UpdateState.Idle -> if (s.lastUpdateCheck > 0) "Last checked ${dev.gritmark.core.time.Dates.day(s.lastUpdateCheck)} ${dev.gritmark.core.time.Dates.time(s.lastUpdateCheck)}" else "Not checked yet"
+        UpdateState.Checking -> "Checking…"
+        is UpdateState.UpToDate -> "You're on the latest version"
+        is UpdateState.Available -> "Version ${st.release.versionName} is available"
+        is UpdateState.Downloading -> "Downloading ${st.release.versionName}… ${(st.progress * 100).toInt()}%"
+        is UpdateState.Installing -> "Installing ${st.release.versionName}…"
+        is UpdateState.Failed -> "Update problem: ${st.message}"
+    }
+    ListItem(
+        headlineContent = { Text("Version ${vm.updates.currentVersion}") },
+        supportingContent = { Text(status) },
+        trailingContent = {
+            val st = state
+            if (st is UpdateState.Available) androidx.compose.material3.Button(enabled = canInstall, onClick = { vm.installUpdate(st.release) }) { Text("Install") }
+            else androidx.compose.material3.TextButton(enabled = st !is UpdateState.Checking && st !is UpdateState.Downloading, onClick = vm::checkUpdates) { Text("Check now") }
+        },
+    )
+}

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/widget_today_label"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_line1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#E6FFFFFF"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/widget_line2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#B3FFFFFF"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/widget_food" style="@style/WidgetButton">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:contentDescription="@null" android:src="@drawable/ic_action_food" />
+            <TextView style="@style/WidgetButtonText" android:text="@string/shortcut_food_short" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/widget_run" style="@style/WidgetButton">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:contentDescription="@null" android:src="@drawable/ic_action_run" />
+            <TextView style="@style/WidgetButtonText" android:text="@string/shortcut_run_short" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/widget_workout" style="@style/WidgetButton">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:contentDescription="@null" android:src="@drawable/ic_action_workout" />
+            <TextView style="@style/WidgetButtonText" android:text="@string/shortcut_workout_short" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/widget_weigh" style="@style/WidgetButton">
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:contentDescription="@null" android:src="@drawable/ic_action_weigh" />
+            <TextView style="@style/WidgetButtonText" android:text="@string/shortcut_weigh_short" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

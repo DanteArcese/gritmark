@@ -9,61 +9,127 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [ ] Make sure Health Connect is available on the phone (built into Android 14+; app on older).
 
 ## 1. Skeleton
-- [ ] Kotlin + Compose project in `app/`, package `dev.gritmark`, Material 3, Hilt, Room.
-- [ ] Bottom navigation: **Today**, **Train**, **Move**, **Eat**, **Progress**.
-- [ ] Settings: units (metric/imperial), body weight, theme (system/dark/light).
-- [ ] Empty Room database with migrations set up from day one (`exportSchema = true`).
+- [x] Kotlin + Compose project in `app/`, package `dev.gritmark`, Material 3, Hilt, Room.
+- [x] Bottom navigation: **Today**, **Train**, **Move**, **Eat**, **Progress**.
+- [x] Settings: units (metric/imperial), body weight, theme (system/dark/light).
+- [x] Empty Room database with migrations set up from day one (`exportSchema = true`).
 
 ## 2. Strength training log
-- [ ] Exercise library: seed ~100 common exercises (name, muscle groups, equipment);
+- [x] Exercise library: seed ~100 common exercises (name, muscle groups, equipment);
       add/edit custom exercises.
-- [ ] Routines/templates: create a routine, reorder exercises, target sets × reps.
-- [ ] Live workout screen: start from routine or empty, log sets (weight, reps, RPE optional),
+- [x] Routines/templates: create a routine, reorder exercises, target sets × reps.
+- [x] Live workout screen: start from routine or empty, log sets (weight, reps, RPE optional),
       "same as last time" prefill, warm-up flag, notes.
-- [ ] Rest timer with notification + vibration; keeps running with screen off.
-- [ ] History list and workout detail.
-- [ ] Personal records (heaviest weight, best estimated 1RM, most reps at a weight, volume).
-- [ ] Charts per exercise (estimated 1RM and volume over time).
-- [ ] Write finished workouts to Health Connect (ExerciseSession).
+- [x] Rest timer with notification + vibration; keeps running with screen off.
+- [x] History list and workout detail.
+- [x] Personal records (heaviest weight, best estimated 1RM, most reps at a weight, volume).
+- [x] Charts per exercise (estimated 1RM and volume over time).
+- [x] Write finished workouts to Health Connect (ExerciseSession).
 
 ## 3. Food & nutrient tracking
-- [ ] Daily diary by meal (breakfast, lunch, dinner, snacks) with date switcher.
-- [ ] Food search via USDA FoodData Central; cache results and nutrients locally.
-- [ ] Barcode scanning (CameraX + ML Kit) → Open Food Facts lookup → fall back to manual entry.
-- [ ] Serving sizes and unit conversion; quick-add calories/macros.
-- [ ] Recent foods, favorites, saved meals, copy yesterday's meal.
-- [ ] Custom foods and recipes (ingredients → per-serving nutrients).
-- [ ] Targets: calories, protein/carbs/fat, fiber, and key micronutrients with progress bars.
-- [ ] Nutrient detail view for a day (all tracked micronutrients vs targets).
-- [ ] Write nutrition records to Health Connect.
+- [x] Daily diary by meal (breakfast, lunch, dinner, snacks) with date switcher.
+- [x] Food search via USDA FoodData Central; cache results and nutrients locally.
+- [x] Barcode scanning (CameraX + ML Kit) → Open Food Facts lookup → fall back to manual entry.
+- [x] Serving sizes and unit conversion; quick-add calories/macros.
+- [x] Recent foods, favorites, saved meals, copy yesterday's meal.
+- [x] Custom foods and recipes (ingredients → per-serving nutrients).
+- [x] Targets: calories, protein/carbs/fat, fiber, and key micronutrients with progress bars.
+- [x] Nutrient detail view for a day (all tracked micronutrients vs targets).
+- [x] Write nutrition records to Health Connect.
 
 ## 4. Run / bike GPS tracking
-- [ ] Activity types: run, ride, walk, hike.
-- [ ] Recording foreground service: start/pause/resume/stop, survives screen-off; handle
+- [x] Activity types: run, ride, walk, hike.
+- [x] Recording foreground service: start/pause/resume/stop, survives screen-off; handle
       battery-optimization prompts and permission flows (fine + background location,
       notification permission).
-- [ ] Live stats: time, distance, current/average pace or speed, elevation gain.
-- [ ] GPS filtering/smoothing (accuracy threshold, outlier rejection), auto-pause.
-- [ ] Splits per km/mile; activity summary with route map.
-- [ ] History, totals by week/month, personal bests (fastest 1k/1mi/5k/10k, longest ride).
-- [ ] Write ExerciseSession + ExerciseRoute to Health Connect; optionally read activities
+- [x] Live stats: time, distance, current/average pace or speed, elevation gain.
+- [x] GPS filtering/smoothing (accuracy threshold, outlier rejection), auto-pause.
+- [x] Splits per km/mile; activity summary with route map.
+- [x] History, totals by week/month, personal bests (fastest 1k/1mi/5k/10k, longest ride).
+- [x] Write ExerciseSession + ExerciseRoute to Health Connect; optionally read activities
       recorded by watches.
-- [ ] Export GPX.
+- [x] Export GPX.
 
 ## 5. Today & Progress
-- [ ] Today screen: calories in vs. estimated burn, macros, today's workout/activity.
-- [ ] Progress: body weight log + trend line, weekly training volume, weekly distance,
+- [x] Today screen: calories in vs. estimated burn, macros, today's workout/activity.
+- [x] Progress: body weight log + trend line, weekly training volume, weekly distance,
       nutrient averages.
-- [ ] Streaks and simple goals.
+- [x] Streaks and simple goals.
 
 ## 6. Later / optional
-- [ ] Backup/restore to a file (and optionally Google Drive).
+- [x] Backup/restore to a file (Settings → Backup; pick Google Drive in the file picker to store it there).
 - [ ] Wear OS companion for logging sets and recording runs.
 - [ ] Heart rate via Bluetooth chest strap or Health Connect.
 - [ ] Import from other apps (CSV from Strong/Liftoff exports, GPX/FIT files).
+
+## 9. Owner feedback round 1
+- [x] Routine import/export as JSON (Train → ⋮), Share → Gritmark from other apps, format in
+      `docs/ROUTINE_FORMAT.md` with a prompt for AI assistants.
+- [x] Route planning: tap points on a map (straight segments), loop / out-and-back, estimated
+      time from your own pace, GPX import; pick a route before starting and see it while recording.
+- [x] Barcode scanner crash: camera now stays bound for the whole screen and is torn down in a
+      safe order (analyzer → unbind → scanner → thread).
+- [x] Clear messages for network failures (offline vs. DNS blocked vs. timeout).
+- [x] In-app feedback → pre-filled GitHub issue; crash reports captured locally and offered on Today.
+- [ ] Road-following route planning (needs a routing service; sends route points off the phone —
+      owner decision).
+
+## 10. Owner feature requests (GitHub issues)
+- [x] #2 Training plans (dated multi-week schedule, Today card, week view, JSON import/export).
+- [x] #4 Lifting progression · [x] #5 Running goal · [x] #3 Structured runs · [x] #6 Reminders ·
+      [~] #8 History import (Strong, Hevy, generic CSV done; Liftoff needs an export sample; FIT runs not yet) · [x] #7 Body measurements
+
+## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
+Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.
+- **Constraint:** the Claude app reaches custom connectors (remote MCP) from Anthropic's cloud, so
+  the server needs a public HTTPS URL; a phone can't host one reliably. Local storage itself is
+  not the problem.
+- **Chosen design if revived:** a stateless relay the owner owns (Cloudflare Worker, free tier,
+  deployed by GitHub Actions). Claude → relay (OAuth, paired with a one-time code shown in the
+  app) → Gritmark over an outbound connection held by a foreground service while "Claude access"
+  is on. The relay stores nothing; data stays in Room on the phone. Offline phone = "not
+  reachable".
+- **Permissions:** read everything + log (food, sets, workouts, weigh-ins, start/stop recording).
+  No bulk deletes, restore or settings changes from Claude. In-app switch and activity log.
+- **Tools map to existing repository functions** (`WorkoutRepository`, `NutritionRepository`,
+  `ActivityRepository`, `BodyRepository`), so UI and Claude share one code path.
+- **Before building:** amend CLAUDE.md's "no backend" and health-data rules (data Claude reads
+  goes to Anthropic and passes through the relay), make the feature opt-in, off by default.
+- Alternative considered: full cloud copy + two-way sync (works with the phone off) — larger,
+  stores health data in the cloud; would be part of milestone 6's optional cloud sync.
+
+## Owner to-do (by hand)
+- Milestone 0 steps above (Android Studio, USB debugging, Health Connect).
+- `local.properties` in the repo root: `sdk.dir=…` (Android Studio writes it) and
+  `USDA_API_KEY=your-key`. Without a key, food search falls back to USDA's shared `DEMO_KEY`,
+  which allows only a few searches per hour.
+- First run on the phone: allow notifications (rest timer, recording), location ("While using
+  the app" + precise) when starting a run, and camera for barcodes. In Settings → Health Connect,
+  tap **Connect** to choose what Gritmark may write/read.
+- On phones with aggressive battery management (Samsung, Xiaomi, OnePlus…), tap **Allow** on
+  the "Keep recording reliable" card in the Move tab, and check dontkillmyapp.com for your model.
+- Release signing: add the signing secrets to GitHub Actions once (see CONTRIBUTING.md →
+  "How releases work"). Then every push to `main` publishes an APK the app updates itself to.
+- Optional: Open Food Facts asks apps to put a contact in their User-Agent. Edit
+  `FoodApi.USER_AGENT` if you want to add one (kept generic so the public repo has no personal
+  details).
+
+## 7. Distribution
+- [x] Signed release APK on every push (GitHub Actions → GitHub Releases, with SHA-256).
+- [x] In-app updater: background check every ~3 h, verified download, PackageInstaller install;
+      never during a workout, recording or while the app is open.
+- [x] AGPL-3.0 license, README, contributing/security docs, issue templates, fastlane metadata.
+- [ ] F-Droid / Play Store listing (needs a privacy policy and policy review first).
 
 ## Known limits
 - Food data quality depends on USDA / Open Food Facts; branded items may be incomplete.
 - Background GPS reliability varies by phone maker's battery management.
 - Not intended for Play Store at first; publishing would need a privacy policy and Google's
-  Health Connect permission review.
+  Health Connect permission review (and Play's policies on exact alarms, battery-optimisation
+  exemption and foreground-service location).
+- Energy burn is a body-weight-only estimate (no height/age/sex/heart rate).
+- Imported Health Connect sessions have no route (route reads need a per-session consent flow).
+- The barcode model is bundled (offline, works without Play Services) and makes the APK ~27 MB;
+  switching to `play-services-mlkit-barcode-scanning` would shrink it to a few MB.
+- Robolectric can't idle with a text field inside a dialog, so dialog flows (quick add, naming)
+  are covered by repository tests rather than UI tests.

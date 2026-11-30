@@ -1,0 +1,137 @@
+# Changelog
+
+Gritmark is released continuously: every push to `main` becomes a GitHub Release
+(`v0.6.<build>`). Notable changes are summarised here.
+
+## 0.17 — Import options everywhere
+- Adding food: Breakfast / Lunch / Dinner / Snacks chips on the add screen, so the meal guessed
+  by the Log food shortcut or widget (from the time of day) can be switched before logging.
+- The empty Train, Training plans and Run workouts screens offer the same choices as the import
+  screens: Copy AI prompt, Copy template and Import.
+
+## 0.16 — Shortcuts and widget
+- Long-press the app icon: **Log food** (opens the meal for the time of day), **Start run**
+  (asks for location if needed, then records), **Workout** (resumes, starts today's planned
+  lift, or opens Train) and **Weigh in**.
+- **Gritmark today** home-screen widget: calories against target, sessions this week, today's
+  planned session, and the same four actions.
+- Fix: reminder taps that open a tab now switch to it instead of stacking a second copy.
+
+## 0.15 — Templates you can copy
+- Every import screen (routines, plans, run workouts, lifting history) has **Copy AI prompt**,
+  **Copy template** and **Use template**. The prompt carries the format, so an assistant can
+  write a file Gritmark imports without anyone opening the docs.
+- History import also takes pasted CSV.
+
+## 0.14 — Route planner upgrades
+- Search for a place or address (OpenStreetMap via Photon) and jump the map there.
+- "My location" button and a dot showing where you are.
+- Follow roads: taps are joined along roads and trails for your activity (BRouter), with a
+  straight line as fallback when offline. Undo, back to start and out & back keep the roads.
+- Routes screen links to brouter-web for bigger plans; open or share its GPX with Gritmark to
+  import it in one tap.
+
+## 0.13 — Body measurements (#7)
+- Log waist, neck, hips, chest, arm, thigh and body fat on any date (cm or inches); edit and
+  delete entries.
+- Progress → Weight vs. waist: weight trend and waist side by side over 12 weeks, the 4-week
+  change and a plain verdict ("waist down while weight holds").
+- Body-fat estimate from the U.S. Navy tape method once height and sex are set.
+- Health Connect: logged body fat is written (edits update it, no duplicates); readings from
+  other apps can be imported. Both need the body-fat permission.
+
+## 0.12 — Import lifting history (#8)
+- Train → ⋮ → Import history: Strong, Hevy and a generic CSV (`docs/HISTORY_IMPORT.md`).
+- Preview with workouts, sets, date range and exercise matching; map unmatched names to a
+  library exercise or create custom ones. kg / lb handled per file or per row.
+- Imported sessions feed history, records, charts and "last time"; re-importing a file adds
+  nothing. Liftoff support waits on a sample export.
+
+## 0.11 — Reminders (#6)
+- Settings → Reminders: training (chosen weekdays and time; uses today's plan session when you
+  follow a plan), an evening missed-session nudge, weigh-in, food log (fewer than N entries) and
+  weekly goal at risk. All off by default.
+- Each reminder stays quiet when the thing is already done, has its own notification channel,
+  and opens the right place: starts today's planned session, Train, Eat, or the weigh-in dialog.
+- Alarms survive Doze, reboots, app updates and clock or time-zone changes.
+
+## 0.10 — Structured run workouts (#3)
+- Build run workouts from warm-up, work, recovery and cool-down steps (time or distance), with
+  repeats and optional pace targets: a range in your units or a training-pace zone.
+- Pick a workout on Move before you start. The recorder shows the current step, what's left,
+  your step pace against target and what's next; *Skip step* moves on early.
+- Each step change beeps, vibrates and, with *Voice cues* on, is spoken with the screen off.
+  *Announce splits* speaks every km / mile on any recording.
+- The activity summary lists each step's time, distance and pace. Progress survives the app
+  being killed.
+- Import / export run workouts as JSON (`docs/RUN_WORKOUT_FORMAT.md`); plans can reference them.
+
+## 0.9 — Running goal (#5)
+- Set a race goal (1 km to half marathon, target time, race date). Target pace, current best
+  (or a Riegel prediction from your other bests), the gap and a countdown on Today, Move and
+  Progress; Progress charts your efforts against the goal line.
+- Training paces (easy, tempo, interval, repetition) from your current 5K.
+- Mark any run as a race / time trial from its summary.
+
+## 0.8 — Lifting progression (#4)
+- Per-set targets: reps or range, RPE/RIR, AMRAP, back-offs as % of set 1 (preset: top set + 2
+  back-offs). The simple "3 × 8–12" form still works.
+- Progression per exercise: double progression or top set + back-offs, with increments
+  (default +5 kg/10 lb lower body, +2.5 kg/5 lb upper). The live workout pre-fills the suggested
+  weights and says why; "Use last time's weights" undoes it.
+- Supersets: no rest between linked exercises; the timer runs after the last one.
+- Deload offered after two sessions without progress (last weights, half the sets).
+- Routine JSON v2 (per-set targets, progression, increment, superset); v1 files still import.
+
+## 0.7 — Training plans (#2)
+- Plans: a start date, a number of weeks and sessions on weekdays (every week, or specific
+  weeks that replace that day's session of the same kind). One active plan at a time.
+- Today shows today's planned session with Start (opens the routine's workout, or the run on
+  Move) and how the week is going; Train shows the week at a glance.
+- Week view with done / missed / skipped, previous and next week, and mark done / skip.
+- Import and export plans as JSON (`docs/PLAN_FORMAT.md`, with an AI prompt); Share → Gritmark
+  detects plans vs. routines.
+
+## 0.6.x — Feedback round 1
+- Import and export workout routines as JSON; share routines from another app (e.g. Claude) to
+  Gritmark. Format and an AI prompt in `docs/ROUTINE_FORMAT.md`.
+- Plan routes before you go (tap the map, loop, out-and-back, estimated time) or import GPX;
+  follow the route while recording with distance to go.
+- Fixed: barcode scanner crashing in release builds (issue #1). R8's full-mode shrinking had
+  stripped parts of ML Kit it only reaches by reflection; ML Kit is now kept intact. If the
+  scanner still can't start you get a message, and you can always type the barcode number.
+- Fixed: food search failing with "status code 400". USDA intermittently rejects searches that
+  include its "Survey (FNDDS)" data set; search now uses Foundation, SR Legacy and Branded foods.
+- Each release now includes its R8 mapping file so crash reports can be decoded exactly.
+- Clearer errors when food search can't reach USDA.
+- Send feedback from Settings → a pre-filled GitHub issue; crash reports offered on Today.
+- Fixed: Settings → Updates → Check now always said "Couldn't reach GitHub" (the request ran on
+  the main thread). Installing an update no longer blocks the screen. Update errors now say
+  what went wrong.
+
+## 0.6 — In-app updates
+- Automatic updates from GitHub Releases (**Settings → Updates**), with checksum verification;
+  never installs mid-workout, mid-recording or while the app is open.
+- Signed release builds on every push; AGPL-3.0 license; new README, store metadata and
+  screenshots.
+- Live workout: tapping a weight or reps field selects it, so typing replaces the old value.
+- Route map no longer draws outside its frame.
+
+## 0.5 — Today & Progress, backup
+- Today dashboard: calories in vs. estimated burn, macros, today's training, weekly goals, streaks.
+- Progress: body-weight trend, weekly volume and distance, 7/30-day nutrient averages.
+- Backup and restore to a file. Health Connect weight sync. Migration test for every DB version.
+
+## 0.4 — Run & ride tracking
+- GPS recording for runs, rides, walks and hikes; filtering, auto-pause, splits, best efforts,
+  OpenStreetMap routes, GPX export, Health Connect routes and import.
+
+## 0.3 — Food & nutrients
+- Diary by meal; USDA search; barcode scanning; recipes, custom foods, saved meals; 38 nutrients
+  with targets; Health Connect nutrition.
+
+## 0.2 — Strength training
+- Exercise library, routines, live workouts with rest timer, history, PRs and charts.
+
+## 0.1 — Skeleton
+- App shell, settings, database.

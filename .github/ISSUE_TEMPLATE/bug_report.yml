@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't include personal health data (food logs, routes, body weight) in this report."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Move\n2. Start a run\n3. …"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Today, Train, Move (GPS), Eat (food), Progress, Settings / updates / backup, Health Connect, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Gritmark version
+      description: Settings → Updates
+      placeholder: "0.6.12"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: "Pixel 8, Android 16"

@@ -1,51 +1,127 @@
-# Data model (sketch)
+# Data model
 
 Room entities. All quantities stored in SI units; convert at the UI layer.
 Timestamps are `Instant` (epoch millis, UTC) plus the zone ID where the day boundary matters.
-This is a starting point — refine it during implementation and keep this file in sync.
+Kept in sync with the Room entities. Schema JSON for each version is in `app/schemas/`.
+
+| DB version | Added |
+|---|---|
+| 1 | body_weight |
+| 2 | exercises, routines, routine_exercises, workouts, workout_exercises, workout_sets |
+| 3 | foods, food_nutrients, serving_sizes, recipes, recipe_ingredients, diary_entries, saved_meals, saved_meal_items, nutrient_targets |
+| 4 | activities, track_points, best_efforts |
+| 5 | planned_routes; activities.plannedRouteId |
+| 6 | training_plans, plan_sessions, plan_marks |
+| 7 | routine_set_targets; progression/superset columns on routine and workout exercises; set targets |
+| 8 | activities.isRace (race / time trial flag) |
+| 9 | run_workouts; activities.workoutJson, activities.workoutSkips |
+| 10 | body_measurements |
 
 ## Core
-- **UserSettings** (DataStore, not Room): unit system, body weight default, nutrient targets,
-  theme.
-- **BodyWeightEntry**: id, timestamp, weightKg, note
+- **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
+  weigh-in), theme, weekly session goal, weekly distance goal, running goal (distance key,
+  target seconds, race date). Running maths (Riegel prediction, training-pace zones as
+  multiples of 5K pace) in `activity/goal/RunningMath.kt`.
+- **BodyWeightEntry**: id, timestamp, weightKg, note. Trend line = exponential smoothing
+  (10 %/day, gap-aware) in `progress/ProgressMath.kt`.
+- Energy burn on Today is an estimate: ~24 kcal/kg/day resting + activity (per-kg-per-km for foot
+  sports, METs for rides and strength).
+
+## Body measurements (v10)
+- **BodyMeasurement**: id, timestamp, waistM?, neckM?, hipsM?, chestM?, armM?, thighM? (meters),
+  bodyFatPct?, note, healthConnectId? (unique; set for body-fat readings imported from Health
+  Connect). Shown in cm or inches.
+- Body fat shown is the logged value, else the U.S. Navy estimate (`core/body/Measurements.kt`,
+  `NavyBodyFat`) from height and sex in settings plus that entry's neck, waist (and hips for
+  women): men 495 / (1.0324 − 0.19077·log10(waist − neck) + 0.15456·log10(height)) − 450;
+  women 495 / (1.29579 − 0.35004·log10(waist + hips − neck) + 0.22100·log10(height)) − 450, in cm.
+- Logged body fat is written to Health Connect as a BodyFatRecord with clientRecordId
+  `bodyfat-<id>` (edits update it); readings from other apps are imported once by record id.
 
 ## Strength training
 - **Exercise**: id, name, primaryMuscle, secondaryMuscles (list), equipment, isCustom, archived
 - **Routine**: id, name, notes, sortOrder
 - **RoutineExercise**: id, routineId, exerciseId, sortOrder, targetSets, targetRepsMin,
   targetRepsMax, restSeconds
-- **Workout**: id, startedAt, endedAt, routineId?, name, notes
-- **WorkoutExercise**: id, workoutId, exerciseId, sortOrder, notes
+- **Workout**: id, startedAt, endedAt?, routineId?, name, notes. `endedAt == null` marks the one
+  workout in progress; edits during a workout go straight to the database so nothing is lost if
+  the app is killed.
+- **RoutineExercise** (v7 additions): supersetWithNext, progression (NONE, DOUBLE, TOP_SET),
+  incrementKg? (null = +5 kg/10 lb lower body, +2.5 kg/5 lb upper).
+- **RoutineSetTarget** (v7): routineExerciseId, setIndex, repsMin, repsMax, rpeMin?, rpeMax?, amrap,
+  percentOfFirst? — optional per-set targets; none = targetSets × targetRepsMin–Max.
+- **WorkoutExercise**: id, workoutId, exerciseId, sortOrder, notes, restSeconds (copied from the
+  routine so the rest timer can be tuned per workout); v7: supersetWithNext, suggestion (shown
+  reason), deloadSuggested, previousWeights (to undo a suggestion).
+- Progression rules are pure functions in `workout/data/Progression.kt`: increments are added
+  exactly; only %-of-set-1 back-offs are rounded to 2.5 kg / 5 lb. Deload is offered when the last
+  two sessions didn't beat the best estimated 1RM before them.
 - **WorkoutSet**: id, workoutExerciseId, setIndex, weightKg, reps, rpe?, isWarmup,
-  completedAt
+  completedAt? (null = not ticked; unticked sets are dropped when the workout is finished);
+  v7: targetLabel?, amrap
 - Derived (queries, not tables): estimated 1RM (Epley), PRs, volume per workout/week.
+  See `workout/data/StrengthMath.kt`.
+- Exercises are seeded from `SeedExercises.kt` on first use (~107 entries). Health Connect
+  records use `clientRecordId = "workout-<id>"` so re-writes update instead of duplicating.
 
 ## Activities (run / bike)
-- **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt, movingSeconds,
-  distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes,
-  healthConnectId?
-- **TrackPoint**: id, activityId, timestamp, lat, lon, altitudeMeters?, accuracyMeters,
-  speedMps?, isPaused
-- **Split**: activityId, index, distanceMeters, durationSeconds (or compute on the fly)
+- **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt? (null = recording now),
+  movingSeconds, distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes,
+  source (GRITMARK, HEALTH_CONNECT), healthConnectId? (unique; set for imported sessions)
+- **TrackPoint**: id, activityId, timestamp, lat, lon, altitudeMeters?, accuracyMeters, speedMps?,
+  segment (increments on each resume; no distance is counted between segments). Every accepted
+  fix is written immediately, so a recording survives the app being killed.
+- **PlannedRoute** (v5): id, name, createdAt, distanceMeters, points ("lat,lon;…"), source
+  (DRAWN, GPX). Activity gains `plannedRouteId?` for the route followed.
+- **RunWorkout** (v9): id, name, steps (JSON of `RunWorkoutDef`: steps and repeat blocks, each
+  step a type, a time *or* distance and an optional pace target or zone), createdAt.
+  Activity gains `workoutJson?` (the workout as run, zone paces resolved at start) and
+  `workoutSkips?` (comma-separated moving-seconds marks where a step was skipped). Step progress
+  and per-step results are recomputed from the track, so they survive a restart
+  (`activity/workout/StepEngine.kt`). Auto-pause is off for workout recordings.
+- **BestEffort**: activityId, distanceKey (`K1`, `MILE`, `K5`, `K10`, `HALF`, `K20`, `K40`),
+  seconds — fastest moving time over that distance inside the activity, computed on save.
+- Splits are computed on the fly from the stored track (`activity/track/Splits.kt`).
+- Stats come from `TrackAccumulator`, which replays the stored points: accuracy filter (≤ 25 m),
+  teleport rejection (faster than the activity's max speed), 5-fix position smoothing, movement
+  counted only beyond max(3 m, accuracy), auto-pause after 10 s below walking pace, and
+  elevation gain with smoothing and a 3 m hysteresis.
+
+## Training plans (v6)
+- **TrainingPlan**: id, name, startDate (day 1 of week 1), weeks, active (at most one), notes
+- **PlanSession**: id, planId, week? (null = every week), weekday (1 = Mon … 7 = Sun), kind
+  (LIFT, RUN, OTHER), routineId? (SET NULL if the routine is deleted), runWorkoutId? (for
+  structured runs, issue #3), title, description, sortOrder. A session with a `week` replaces
+  that weekday's every-week sessions of the same kind in that week.
+- **PlanMark**: sessionId + date → DONE or SKIPPED (manual). Otherwise status is derived
+  (`plan/data/PlanSchedule.kt`): a lift is done by any workout finished that day (its own routine
+  first), a run by any recorded run; past undone sessions are MISSED.
 
 ## Nutrition
-- **Food**: id, source (USDA, OFF, CUSTOM, RECIPE), sourceId?, barcode?, name, brand?,
-  defaultServingGrams, lastUsedAt, isFavorite
-- **FoodNutrient**: foodId, nutrientId, amountPer100g
-- **Nutrient**: id, key (e.g. `protein`, `vitamin_c`), name, unit (g, mg, µg, kcal),
-  usdaNumber?
-- **ServingSize**: id, foodId, label ("1 cup", "1 slice"), grams
-- **Recipe**: foodId (the recipe is also a Food), servings
-- **RecipeIngredient**: recipeFoodId, ingredientFoodId, grams
+Nutrients are a code catalog (`nutrition/data/Nutrients.kt`), not a table: each has a stable
+key (`protein`, `vit_c`, …), unit (kcal, g, mg, µg), the USDA nutrient numbers and Open Food
+Facts key it maps from, and the FDA Daily Value used as the default target.
+
+- **Food**: id, source (USDA, OFF, CUSTOM, RECIPE, QUICK), sourceId (unique with source), barcode?,
+  name, brand?, defaultServingGrams, defaultServingLabel?, lastUsedAt?, isFavorite, archived.
+  QUICK foods back "quick add" entries and are hidden from search.
+- **FoodNutrient**: foodId, nutrientKey, amountPer100g (in the nutrient's unit)
+- **ServingSize**: id, foodId, label ("1 cup, sliced"), grams
+- **Recipe**: foodId (the recipe is also a Food), servings. Its FoodNutrients are recomputed from
+  the ingredients after every edit (total ÷ total grams × 100).
+- **RecipeIngredient**: id, recipeFoodId, ingredientFoodId, grams
 - **DiaryEntry**: id, date (local), meal (BREAKFAST, LUNCH, DINNER, SNACK), foodId, grams,
-  loggedAt
-- **SavedMeal** / **SavedMealItem**: name; foodId + grams per item
-- **NutrientTarget**: nutrientId, minAmount?, maxAmount?
+  servingLabel?, servingQty? (display only; grams are the truth), loggedAt
+- **SavedMeal** / **SavedMealItem**: name; foodId + grams (+ serving label/qty) per item
+- **NutrientTarget**: nutrientKey, amount? — only overrides are stored; missing row = FDA DV,
+  null amount = not tracked.
+
+Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 
 ## Health Connect mapping
 | Gritmark                 | Health Connect record            |
 |--------------------------|----------------------------------|
 | Workout                  | ExerciseSessionRecord (strength) |
-| Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord |
-| DiaryEntry (per meal)    | NutritionRecord                  |
-| BodyWeightEntry          | WeightRecord                     |
+| Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord (`activity-<id>`); sessions from other apps are imported as Activities without a route |
+| DiaryEntry (per meal)    | NutritionRecord, one per meal per day (`nutrition-<date>-<MEAL>`) |
+| BodyWeightEntry          | WeightRecord (`weight-<id>`)     |

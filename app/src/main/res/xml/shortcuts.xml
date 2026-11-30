@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon. Each opens MainActivity with a link (see ReminderLink). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="log_food" android:enabled="true" android:icon="@drawable/ic_shortcut_food"
+        android:shortcutShortLabel="@string/shortcut_food_short" android:shortcutLongLabel="@string/shortcut_food_long">
+        <intent android:action="dev.gritmark.action.OPEN" android:targetPackage="dev.gritmark" android:targetClass="dev.gritmark.MainActivity">
+            <extra android:name="reminder_link" android:value="LOG_FOOD" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="start_run" android:enabled="true" android:icon="@drawable/ic_shortcut_run"
+        android:shortcutShortLabel="@string/shortcut_run_short" android:shortcutLongLabel="@string/shortcut_run_long">
+        <intent android:action="dev.gritmark.action.OPEN" android:targetPackage="dev.gritmark" android:targetClass="dev.gritmark.MainActivity">
+            <extra android:name="reminder_link" android:value="START_RUN" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="start_workout" android:enabled="true" android:icon="@drawable/ic_shortcut_workout"
+        android:shortcutShortLabel="@string/shortcut_workout_short" android:shortcutLongLabel="@string/shortcut_workout_long">
+        <intent android:action="dev.gritmark.action.OPEN" android:targetPackage="dev.gritmark" android:targetClass="dev.gritmark.MainActivity">
+            <extra android:name="reminder_link" android:value="START_WORKOUT" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="weigh_in" android:enabled="true" android:icon="@drawable/ic_shortcut_weigh"
+        android:shortcutShortLabel="@string/shortcut_weigh_short" android:shortcutLongLabel="@string/shortcut_weigh_long">
+        <intent android:action="dev.gritmark.action.OPEN" android:targetPackage="dev.gritmark" android:targetClass="dev.gritmark.MainActivity">
+            <extra android:name="reminder_link" android:value="WEIGH_IN" />
+        </intent>
+    </shortcut>
+</shortcuts>

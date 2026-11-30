@@ -1,0 +1,24 @@
+{
+  "gritmark": "routines",
+  "version": 1,
+  "routines": [
+    {
+      "name": "Upper A",
+      "notes": "Heavy day",
+      "exercises": [
+        { "name": "Bench Press", "sets": 4, "reps": "5-8", "rest": "3:00" },
+        { "name": "Barbell Row", "sets": 4, "reps": "6-10", "rest": 120 },
+        { "name": "Seated Dumbbell Press", "sets": 3, "reps": "8-12", "rest": "90s" },
+        { "name": "Face Pull", "sets": 3, "reps": 15, "rest": 60 }
+      ]
+    },
+    {
+      "name": "Lower A",
+      "exercises": [
+        { "name": "Back Squat", "sets": 4, "reps": "5", "rest": "3 min" },
+        { "name": "Romanian Deadlift", "sets": 3, "reps": "8-10", "rest": 120 },
+        { "name": "Sled Push", "sets": 4, "reps": "20", "muscle": "Quads", "equipment": "Other" }
+      ]
+    }
+  ]
+}

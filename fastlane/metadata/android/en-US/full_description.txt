@@ -1,0 +1,26 @@
+<p>Gritmark is a free, open-source fitness app that puts three trackers in one place: a strength training log, a GPS tracker for runs and rides, and a food and nutrient diary. Everything stays on your phone: no account, no server, no ads, no analytics.</p>
+<p><b>Train</b></p>
+<ul>
+<li>100+ built-in exercises plus your own</li>
+<li>Routines with sets, rep ranges and rest times</li>
+<li>Live workouts with last time's numbers, warm-ups, RPE and notes</li>
+<li>Rest timer that alerts you with the screen off</li>
+<li>Personal records, estimated 1RM and volume charts</li>
+</ul>
+<p><b>Move</b></p>
+<ul>
+<li>Record runs, rides, walks and hikes with the screen off</li>
+<li>Pace or speed, distance, climb, auto-pause and splits</li>
+<li>OpenStreetMap route maps, best efforts and GPX export</li>
+</ul>
+<p><b>Eat</b></p>
+<ul>
+<li>USDA FoodData Central search and barcode scanning (Open Food Facts)</li>
+<li>38 nutrients with editable targets, recipes, custom foods and saved meals</li>
+</ul>
+<p><b>Progress</b></p>
+<ul>
+<li>Calories in vs. estimated burn, weekly goals and streaks</li>
+<li>Body-weight trend, weekly volume and distance</li>
+<li>Syncs with Health Connect; backup and restore to a file</li>
+</ul>

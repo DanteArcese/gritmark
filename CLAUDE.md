@@ -39,8 +39,13 @@ with Claude Code, one milestone at a time.
   **Open Food Facts** API (barcode lookup; no key, set a descriptive User-Agent)
 - Barcode: CameraX + ML Kit barcode scanning
 - GPS: Fused Location Provider in a foreground service (`foregroundServiceType="location"`)
-- Maps for routes: Mapbox Maps SDK (shared know-how with the owner's NeonNav project) or
-  osmdroid if a key-free option is preferred — ask the owner before choosing
+- Maps for routes: osmdroid with OpenStreetMap tiles (owner's choice). Route planner helpers,
+  approved by the owner 2026-11-30: **Photon** (photon.komoot.io, place search; sends only the
+  typed text and map centre) and **BRouter** (brouter.de, snap to roads/paths; sends only the two
+  points being joined). Both key-free, with a descriptive User-Agent.
+- Releases: `.github/workflows/release.yml` publishes a signed APK to GitHub Releases on every
+  push to `main`; the in-app updater (`core/update/`) installs it. Update checks only call
+  `api.github.com` / GitHub release downloads and send no user data.
 - Units: support both metric and imperial from day one; store SI units internally
   (kg, meters, seconds, grams/mg/µg)
 
@@ -48,6 +53,7 @@ with Claude Code, one milestone at a time.
 - `docs/PLAN.md` — milestones, in build order. Tick items off as you finish them.
 - `docs/DATA_MODEL.md` — entity sketch for Room. Refine it as you implement; keep it current.
 - `app/` — Android project (generated in Milestone 1).
+- `fastlane/metadata/android/` — store listing text and screenshots (used by the README).
 
 ## Working agreements
 - Small, readable files; feature packages (`workout/`, `activity/`, `nutrition/`, `core/`).

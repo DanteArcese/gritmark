@@ -1,0 +1,59 @@
+package dev.gritmark.core
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.gritmark.core.data.GritmarkDatabase
+import dev.gritmark.core.data.Migrations
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Every schema version must upgrade to the current one without losing data. */
+@RunWith(RobolectricTestRunner::class)
+class MigrationTest {
+    private val dbName = "migration-test"
+
+    @get:Rule val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), GritmarkDatabase::class.java)
+
+    @Test fun v1ToLatest() {
+        helper.createDatabase(dbName, 1).use { db ->
+            db.execSQL("INSERT INTO body_weight (id, timestamp, weightKg, note) VALUES (1, 1000, 81.5, NULL)")
+        }
+        // Opening with Room runs all auto/manual migrations and validates the final schema.
+        val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), GritmarkDatabase::class.java, dbName)
+            .addMigrations(*Migrations.ALL)
+            .allowMainThreadQueries()
+            .build()
+        room.openHelper.writableDatabase.query("SELECT weightKg FROM body_weight WHERE id = 1").use { c ->
+            c.moveToFirst(); assertEquals(81.5, c.getDouble(0), 1e-9)
+        }
+        room.close()
+    }
+
+    @Test fun v8ToV9KeepsActivitiesAndAddsWorkouts() {
+        helper.createDatabase("$dbName-8", 8).use { db ->
+            db.execSQL("INSERT INTO activities (id, type, startedAt, endedAt, movingSeconds, distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes, source, isRace) VALUES (1, 'RUN', 1000, 2000, 600, 2000.0, 0.0, 3.3, 4.0, 'Run', '', 'GRITMARK', 1)")
+        }
+        helper.runMigrationsAndValidate("$dbName-8", 9, true).use { db ->
+            db.query("SELECT title, isRace, workoutJson, workoutSkips FROM activities WHERE id = 1").use { c ->
+                c.moveToFirst(); assertEquals("Run", c.getString(0)); assertEquals(1, c.getInt(1))
+                assertEquals(true, c.isNull(2)); assertEquals(true, c.isNull(3))
+            }
+            db.execSQL("INSERT INTO run_workouts (name, steps, createdAt) VALUES ('Intervals', '{}', 1)")
+        }
+    }
+
+    @Test fun v9ToV10AddsMeasurements() {
+        helper.createDatabase("$dbName-9", 9).use { db ->
+            db.execSQL("INSERT INTO body_weight (id, timestamp, weightKg, note) VALUES (1, 1000, 81.5, NULL)")
+        }
+        helper.runMigrationsAndValidate("$dbName-9", 10, true).use { db ->
+            db.execSQL("INSERT INTO body_measurements (timestamp, waistM, note) VALUES (2000, 0.9, '')")
+            db.query("SELECT COUNT(*) FROM body_weight").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+        }
+    }
+}
