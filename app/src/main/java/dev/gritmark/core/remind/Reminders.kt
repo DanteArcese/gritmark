@@ -57,8 +57,8 @@ enum class ReminderType(val channel: String, val channelName: String, val descri
     STREAK("remind_streak", "Weekly goal at risk", "When your weekly session goal is slipping", 3105),
 }
 
-/** What a reminder notification opens. */
-enum class ReminderLink { TODAY, TRAIN, PLAN_SESSION, EAT, WEIGH_IN }
+/** What a reminder notification, launcher shortcut or widget button opens. */
+enum class ReminderLink { TODAY, TRAIN, PLAN_SESSION, EAT, WEIGH_IN, LOG_FOOD, START_RUN, START_WORKOUT }
 
 data class ReminderMessage(val title: String, val text: String, val link: ReminderLink, val sessionId: Long? = null)
 

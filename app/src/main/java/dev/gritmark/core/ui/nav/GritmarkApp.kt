@@ -61,7 +61,8 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             if (p == null) return@collect
             linkVm.links.pending.value = null
             val route = linkVm.resolve(p.first, p.second)
-            nav.navigate(route) { launchSingleTop = true }
+            // resolve() reads the database; navigation must happen on the main thread.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { linkNavigate(nav, route) }
         }
     }
     androidx.compose.runtime.LaunchedEffect(openImportAtStart) {
@@ -120,4 +121,15 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             planGraph(nav)
         }
     }
+}
+
+/** Opens a link target: tabs switch the way the bottom bar does, other screens are pushed. */
+private fun linkNavigate(nav: androidx.navigation.NavController, route: Any) {
+    if (tabs.any { it.route == route }) {
+        nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    } else nav.navigate(route) { launchSingleTop = true }
 }

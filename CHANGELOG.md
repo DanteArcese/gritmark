@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.16 — Shortcuts and widget
+- Long-press the app icon: **Log food** (opens the meal for the time of day), **Start run**
+  (asks for location if needed, then records), **Workout** (resumes, starts today's planned
+  lift, or opens Train) and **Weigh in**.
+- **Gritmark today** home-screen widget: calories against target, sessions this week, today's
+  planned session, and the same four actions.
+- Fix: reminder taps that open a tab now switch to it instead of stacking a second copy.
+
 ## 0.15 — Templates you can copy
 - Every import screen (routines, plans, run workouts, lifting history) has **Copy AI prompt**,
   **Copy template** and **Use template**. The prompt carries the format, so an assistant can

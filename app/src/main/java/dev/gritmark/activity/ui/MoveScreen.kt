@@ -81,6 +81,7 @@ class MoveViewModel @Inject constructor(
     settings: SettingsRepository,
     val health: HealthConnectManager,
     val plannedRun: dev.gritmark.plan.ui.PlannedRunInbox,
+    val links: dev.gritmark.core.remind.ReminderLinks,
     private val runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
 ) : ViewModel() {
     val workouts = runWorkouts.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -127,6 +128,11 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId, workoutId) { nav.navigate(RecordingRoute) } }
         else denied = true
+    }
+    // "Start run" from a launcher shortcut or the widget.
+    val startRun by vm.links.startRun.collectAsStateWithLifecycle()
+    LaunchedEffect(startRun) {
+        if (startRun) { vm.links.startRun.value = false; type = ActivityType.RUN; if (live == null) launcher.launch(permissions) }
     }
     val hcLauncher = rememberLauncherForActivityResult(
         androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()

@@ -66,6 +66,8 @@ No account. No server. No ads.
 
 **Progress**
 - 🔥 **Today** – calories in vs. estimated burn, today's training, weekly goals and streaks
+- 📱 **Shortcuts & widget** – long-press the icon to log food, start a run or workout, weigh in;
+  a home-screen widget shows today at a glance
 - ⚖️ **Body weight** – trend line that ignores day-to-day noise
 - 📏 **Measurements** – waist and more, weight vs. waist for recomps, Navy body-fat estimate
 - 🔄 **Health Connect** – shares workouts, routes, nutrition, weight and body fat with other apps

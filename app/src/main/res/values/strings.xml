@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Gritmark</string>
+    <!-- Launcher shortcuts (long-press the app icon) -->
+    <string name="shortcut_food_short">Log food</string>
+    <string name="shortcut_food_long">Log food for this meal</string>
+    <string name="shortcut_run_short">Start run</string>
+    <string name="shortcut_run_long">Start recording a run</string>
+    <string name="shortcut_workout_short">Workout</string>
+    <string name="shortcut_workout_long">Start or resume a workout</string>
+    <string name="shortcut_weigh_short">Weigh in</string>
+    <string name="shortcut_weigh_long">Log your weight</string>
+    <string name="widget_today_label">Gritmark today</string>
+    <string name="widget_today_description">Calories, this week\'s sessions, today\'s plan and quick actions</string>
 </resources>

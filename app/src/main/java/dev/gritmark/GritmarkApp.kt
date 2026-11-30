@@ -16,6 +16,7 @@ class GritmarkApp : Application() {
     @Inject lateinit var settings: dev.gritmark.core.settings.SettingsRepository
     @Inject lateinit var updates: dev.gritmark.core.update.UpdateManager
     @Inject lateinit var reminders: dev.gritmark.core.remind.ReminderScheduler
+    @Inject lateinit var widgetData: dev.gritmark.core.widget.WidgetData
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     override fun onCreate() {
@@ -32,6 +33,13 @@ class GritmarkApp : Application() {
         // Reminders: (re)arm whenever their settings change, and on every app start.
         appScope.launch {
             settings.settings.map { it.reminders }.distinctUntilChanged().collect { reminders.scheduleAll(it) }
+        }
+        // Home-screen widget: redraw when today's numbers change while the app is running.
+        appScope.launch {
+            kotlinx.coroutines.flow.flow { while (true) { emit(Unit); kotlinx.coroutines.delay(60_000) } }
+                .map { runCatching { widgetData.state() }.getOrNull() }
+                .distinctUntilChanged()
+                .collect { dev.gritmark.core.widget.TodayWidget.refresh(this@GritmarkApp) }
         }
         // Self-updates from GitHub Releases (only for builds made by the release workflow).
         if (updates.supported) appScope.launch {
