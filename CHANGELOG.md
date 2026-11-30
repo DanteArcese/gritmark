@@ -3,6 +3,15 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.7 — Training plans (#2)
+- Plans: a start date, a number of weeks and sessions on weekdays (every week, or specific
+  weeks that replace that day's session of the same kind). One active plan at a time.
+- Today shows today's planned session with Start (opens the routine's workout, or the run on
+  Move) and how the week is going; Train shows the week at a glance.
+- Week view with done / missed / skipped, previous and next week, and mark done / skip.
+- Import and export plans as JSON (`docs/PLAN_FORMAT.md`, with an AI prompt); Share → Gritmark
+  detects plans vs. routines.
+
 ## 0.6.x — Feedback round 1
 - Import and export workout routines as JSON; share routines from another app (e.g. Claude) to
   Gritmark. Format and an AI prompt in `docs/ROUTINE_FORMAT.md`.

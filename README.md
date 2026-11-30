@@ -36,6 +36,8 @@ No account. No server. No ads.
   JSON ([format](docs/ROUTINE_FORMAT.md)) — even from an AI assistant via Share → Gritmark
 - ✍️ **Live workouts** – last time's numbers next to every set, warm-up flag, RPE and notes
 - ⏱️ **Rest timer** – counts down in a notification and buzzes with the screen off
+- 🗓️ **Training plans** – multi-week programs by weekday; Today shows the session to do, the
+  week view shows what's done or missed ([format](docs/PLAN_FORMAT.md))
 - 🏆 **Records & charts** – heaviest set, estimated 1RM, rep records and volume over time
 
 **Move** — GPS tracking for runs, rides, walks and hikes

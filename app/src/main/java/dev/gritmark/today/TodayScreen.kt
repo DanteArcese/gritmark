@@ -130,6 +130,7 @@ fun TodayScreen(nav: NavController, onSettings: () -> Unit, vm: TodayViewModel =
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text(Dates.dayYear(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium) }
             item { UpdateCard(vm, onSettings) }
+            item { dev.gritmark.plan.ui.TodayPlanCard(nav) }
             item { CrashCard(onReport = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute(fromCrash = true)) }) }
             activeWorkout?.let { w ->
                 item { Banner("${w.name} in progress", "Started ${Dates.time(w.startedAt)}", Icons.Filled.FitnessCenter) { nav.navigate(LiveWorkoutRoute) } }

@@ -11,6 +11,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 3 | foods, food_nutrients, serving_sizes, recipes, recipe_ingredients, diary_entries, saved_meals, saved_meal_items, nutrient_targets |
 | 4 | activities, track_points, best_efforts |
 | 5 | planned_routes; activities.plannedRouteId |
+| 6 | training_plans, plan_sessions, plan_marks |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -53,6 +54,16 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   teleport rejection (faster than the activity's max speed), 5-fix position smoothing, movement
   counted only beyond max(3 m, accuracy), auto-pause after 10 s below walking pace, and
   elevation gain with smoothing and a 3 m hysteresis.
+
+## Training plans (v6)
+- **TrainingPlan**: id, name, startDate (day 1 of week 1), weeks, active (at most one), notes
+- **PlanSession**: id, planId, week? (null = every week), weekday (1 = Mon … 7 = Sun), kind
+  (LIFT, RUN, OTHER), routineId? (SET NULL if the routine is deleted), runWorkoutId? (for
+  structured runs, issue #3), title, description, sortOrder. A session with a `week` replaces
+  that weekday's every-week sessions of the same kind in that week.
+- **PlanMark**: sessionId + date → DONE or SKIPPED (manual). Otherwise status is derived
+  (`plan/data/PlanSchedule.kt`): a lift is done by any workout finished that day (its own routine
+  first), a run by any recorded run; past undone sessions are MISSED.
 
 ## Nutrition
 Nutrients are a code catalog (`nutrition/data/Nutrients.kt`), not a table: each has a stable

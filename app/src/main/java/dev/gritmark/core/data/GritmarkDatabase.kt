@@ -11,6 +11,10 @@ import dev.gritmark.activity.data.PlannedRoute
 import dev.gritmark.activity.data.PlannedRouteDao
 import dev.gritmark.activity.data.TrackPoint
 import dev.gritmark.core.body.BodyWeightDao
+import dev.gritmark.plan.data.PlanDao
+import dev.gritmark.plan.data.PlanMark
+import dev.gritmark.plan.data.PlanSession
+import dev.gritmark.plan.data.TrainingPlan
 import dev.gritmark.core.body.BodyWeightEntry
 import dev.gritmark.nutrition.data.DiaryEntry
 import dev.gritmark.nutrition.data.Food
@@ -49,14 +53,17 @@ import dev.gritmark.workout.data.WorkoutSet
         Activity::class, TrackPoint::class, BestEffort::class,
         // Route planning (v5)
         PlannedRoute::class,
+        // Training plans (v6)
+        TrainingPlan::class, PlanSession::class, PlanMark::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @TypeConverters(Converters::class)
@@ -68,4 +75,5 @@ abstract class GritmarkDatabase : RoomDatabase() {
     abstract fun nutritionDao(): NutritionDao
     abstract fun activityDao(): ActivityDao
     abstract fun plannedRouteDao(): PlannedRouteDao
+    abstract fun planDao(): PlanDao
 }

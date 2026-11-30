@@ -80,6 +80,7 @@ class MoveViewModel @Inject constructor(
     private val recorder: RecordingController,
     settings: SettingsRepository,
     val health: HealthConnectManager,
+    val plannedRun: dev.gritmark.plan.ui.PlannedRunInbox,
 ) : ViewModel() {
     val activities = repo.observeFinished().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val routes = repo.observeRoutes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -116,7 +117,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
         if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.start(type, routeId) { nav.navigate(RecordingRoute) } }
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId) { nav.navigate(RecordingRoute) } }
         else denied = true
     }
     val hcLauncher = rememberLauncherForActivityResult(
@@ -157,6 +158,13 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                         )
                     }
                 } else SectionCard(null) {
+                    val planned by vm.plannedRun.pending.collectAsStateWithLifecycle()
+                    planned?.let { pr ->
+                        LaunchedEffect(pr) { type = ActivityType.RUN }
+                        Text("Planned: ${pr.title}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        if (pr.description.isNotBlank()) Text(pr.description, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { vm.plannedRun.pending.value = null }) { Text("Dismiss") }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActivityType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.title) }) }
                     }

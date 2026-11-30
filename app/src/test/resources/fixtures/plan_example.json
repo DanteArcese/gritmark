@@ -1,0 +1,23 @@
+{
+  "gritmark": "plan",
+  "version": 1,
+  "name": "Sub-25 5K + recomp",
+  "start": "2026-12-07",
+  "weeks": 12,
+  "sessions": [
+    { "day": "Mon", "type": "lift", "routine": "Lift A" },
+    { "day": "Wed", "type": "lift", "routine": "Lift B" },
+    { "day": "Fri", "type": "lift", "routine": "Lift C" },
+    { "day": "Tue", "type": "run", "title": "Intervals: 6 x 400 m", "description": "10 min easy, 6 x 400 m @ 8:15/mi w/ 90 s jog, 5 min easy", "weeks": "1-4" },
+    { "day": "Tue", "type": "run", "title": "Tempo", "description": "20 min easy with 12 min tempo in the middle", "weeks": [5, 6, 8, 9, 10, 11] },
+    { "day": "Tue", "type": "run", "title": "5K time trial", "week": 7 },
+    { "day": "Thu", "type": "run", "title": "Easy run", "description": "30-40 min conversational" },
+    { "day": "Sat", "type": "run", "title": "Long run", "description": "45-60 min easy" },
+    { "day": "Mon", "type": "lift", "routine": "Lift A", "title": "Deload", "description": "Same weights, half the sets", "week": 12 }
+  ],
+  "routines": [
+    { "name": "Lift A", "exercises": [ { "name": "Back Squat", "sets": 3, "reps": "5-8", "rest": "3:00" }, { "name": "Bench Press", "sets": 3, "reps": "6-8", "rest": 150 } ] },
+    { "name": "Lift B", "exercises": [ { "name": "Deadlift", "sets": 3, "reps": "5", "rest": "3:00" }, { "name": "Overhead Press", "sets": 3, "reps": "6-8" } ] },
+    { "name": "Lift C", "exercises": [ { "name": "Front Squat", "sets": 3, "reps": "6-8" }, { "name": "Pull-Up", "sets": 3, "reps": "6-10" } ] }
+  ]
+}

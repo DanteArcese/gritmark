@@ -123,6 +123,7 @@ data class ExerciseSetRow(
 /** Summary row for the history list. */
 data class WorkoutSummary(
     val id: Long,
+    val routineId: Long?,
     val name: String,
     val startedAt: Long,
     val endedAt: Long?,

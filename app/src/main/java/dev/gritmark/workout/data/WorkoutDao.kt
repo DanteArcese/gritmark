@@ -77,7 +77,7 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT w.id, w.name, w.startedAt, w.endedAt,
+        SELECT w.id, w.routineId, w.name, w.startedAt, w.endedAt,
           (SELECT COUNT(*) FROM workout_exercises we WHERE we.workoutId = w.id) AS exerciseCount,
           (SELECT COUNT(*) FROM workout_sets s JOIN workout_exercises we ON s.workoutExerciseId = we.id
              WHERE we.workoutId = w.id AND s.completedAt IS NOT NULL) AS setCount,

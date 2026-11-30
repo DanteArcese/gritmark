@@ -29,7 +29,11 @@ class MainActivity : ComponentActivity() {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(UserSettings())
             GritmarkTheme(settings.themeMode) { GritmarkNav(
                     openSettingsAtStart = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true,
-                    openImportAtStart = shared != null,
+                    openImportAtStart = shared?.let {
+                        // Shared plan files go to plan import, anything else to routine import.
+                        val plan = Regex("\"(sessions|schedule)\"\\s*:|\"gritmark\"\\s*:\\s*\"plan\"").containsMatchIn(it)
+                        if (plan) dev.gritmark.core.ui.nav.ImportTarget.PLAN else dev.gritmark.core.ui.nav.ImportTarget.ROUTINES
+                    },
                 ) }
         }
     }

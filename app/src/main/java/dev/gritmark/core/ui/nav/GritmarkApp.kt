@@ -27,6 +27,7 @@ import dev.gritmark.activity.ui.MoveScreen
 import dev.gritmark.activity.ui.activityGraph
 import dev.gritmark.nutrition.ui.EatScreen
 import dev.gritmark.nutrition.ui.nutritionGraph
+import dev.gritmark.plan.ui.planGraph
 import dev.gritmark.progress.ProgressScreen
 import dev.gritmark.settings.SettingsScreen
 import dev.gritmark.today.TodayScreen
@@ -44,14 +45,22 @@ private val tabs = listOf(
     Tab(ProgressRoute, ProgressRoute::class, "Progress", Icons.Filled.ShowChart),
 )
 
+enum class ImportTarget { ROUTINES, PLAN }
+
 @Composable
-fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: Boolean = false) {
+fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportTarget? = null) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val onTab = tabs.any { t -> dest?.hasRoute(t.cls) == true }
     androidx.compose.runtime.LaunchedEffect(openSettingsAtStart) { if (openSettingsAtStart) nav.navigate(SettingsRoute) }
-    androidx.compose.runtime.LaunchedEffect(openImportAtStart) { if (openImportAtStart) nav.navigate(dev.gritmark.workout.ui.RoutineImportRoute) }
+    androidx.compose.runtime.LaunchedEffect(openImportAtStart) {
+        when (openImportAtStart) {
+            ImportTarget.ROUTINES -> nav.navigate(dev.gritmark.workout.ui.RoutineImportRoute)
+            ImportTarget.PLAN -> nav.navigate(dev.gritmark.plan.ui.PlanImportRoute)
+            null -> Unit
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -87,6 +96,7 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: Boolean
             workoutGraph(nav)
             nutritionGraph(nav)
             activityGraph(nav)
+            planGraph(nav)
         }
     }
 }
