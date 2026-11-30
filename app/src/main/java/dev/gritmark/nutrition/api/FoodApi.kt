@@ -28,14 +28,8 @@ class FoodApi @Inject constructor() {
     val usingDemoKey: Boolean get() = BuildConfig.USDA_API_KEY.isBlank()
     private val usdaKey get() = BuildConfig.USDA_API_KEY.ifBlank { "DEMO_KEY" }
 
-    suspend fun searchUsda(query: String, pageSize: Int = 30): List<RemoteFood> {
-        val url = "$USDA/foods/search".toHttpUrl().newBuilder()
-            .addQueryParameter("query", query)
-            .addQueryParameter("pageSize", pageSize.toString())
-            .addQueryParameter("dataType", "Foundation,SR Legacy,Survey (FNDDS),Branded")
-            .build()
-        return FoodParsers.usdaSearch(get(Request.Builder().url(url).header("X-Api-Key", usdaKey).build()))
-    }
+    suspend fun searchUsda(query: String, pageSize: Int = 30): List<RemoteFood> =
+        FoodParsers.usdaSearch(get(Request.Builder().url(searchUrl(query, pageSize)).header("X-Api-Key", usdaKey).build()))
 
     suspend fun usdaDetail(fdcId: String): RemoteFood? {
         val url = "$USDA/food/$fdcId".toHttpUrl()
@@ -97,6 +91,19 @@ class FoodApi @Inject constructor() {
     }
 
     companion object {
+        /**
+         * Generic foods (Foundation, SR Legacy) and packaged foods (Branded). "Survey (FNDDS)" is
+         * left out on purpose: on 2026-11-30 any search including it failed ~50% of the time with
+         * HTTP 400 from USDA, while these three succeeded every time.
+         */
+        private const val DATA_TYPES = "Foundation,SR%20Legacy,Branded"
+
+        fun searchUrl(query: String, pageSize: Int = 30): okhttp3.HttpUrl = "$USDA/foods/search".toHttpUrl().newBuilder()
+            .addQueryParameter("query", query)
+            .addQueryParameter("pageSize", pageSize.toString())
+            .addEncodedQueryParameter("dataType", DATA_TYPES)
+            .build()
+
         const val USDA = "https://api.nal.usda.gov/fdc/v1"
         const val OFF = "https://world.openfoodfacts.org"
         const val USER_AGENT = "Gritmark/${BuildConfig.VERSION_NAME} (Android; personal food diary)"
