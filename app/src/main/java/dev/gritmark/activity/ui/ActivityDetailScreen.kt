@@ -69,6 +69,7 @@ data class TrackDetail(
     val route: List<Pair<Double, Double>?>,
     val series: TrackSeries,
     val efforts: List<BestEffort>,
+    val planned: List<Pair<Double, Double>> = emptyList(),
 )
 
 @HiltViewModel
@@ -90,7 +91,8 @@ class ActivityDetailViewModel @Inject constructor(
             val route = mutableListOf<Pair<Double, Double>?>()
             var seg = pts.firstOrNull()?.segment
             pts.forEach { p -> if (p.segment != seg) { route += null; seg = p.segment }; route += p.lat to p.lon }
-            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id))
+            val planned = a.plannedRouteId?.let { repo.route(it) }?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
+            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned)
         }
     }
 
@@ -128,7 +130,7 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
     }) { p ->
         val act = a ?: return@Scaffold
         LazyColumn(Modifier.fillMaxSize().padding(p), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            track?.route?.takeIf { it.isNotEmpty() }?.let { r -> item { RouteMap(r, Modifier.fillMaxWidth().height(280.dp)) } }
+            track?.let { t -> if (t.route.isNotEmpty()) item { RouteMap(t.route, Modifier.fillMaxWidth().height(280.dp), planned = t.planned) } }
             item {
                 SectionCard("${Dates.dayYear(act.startedAt)} · ${Dates.time(act.startedAt)} · ${act.type.title}", Modifier.padding(horizontal = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

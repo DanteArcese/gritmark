@@ -62,6 +62,18 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [ ] Heart rate via Bluetooth chest strap or Health Connect.
 - [ ] Import from other apps (CSV from Strong/Liftoff exports, GPX/FIT files).
 
+## 9. Owner feedback round 1
+- [x] Routine import/export as JSON (Train → ⋮), Share → Gritmark from other apps, format in
+      `docs/ROUTINE_FORMAT.md` with a prompt for AI assistants.
+- [x] Route planning: tap points on a map (straight segments), loop / out-and-back, estimated
+      time from your own pace, GPX import; pick a route before starting and see it while recording.
+- [x] Barcode scanner crash: camera now stays bound for the whole screen and is torn down in a
+      safe order (analyzer → unbind → scanner → thread).
+- [x] Clear messages for network failures (offline vs. DNS blocked vs. timeout).
+- [x] In-app feedback → pre-filled GitHub issue; crash reports captured locally and offered on Today.
+- [ ] Road-following route planning (needs a routing service; sends route points off the phone —
+      owner decision).
+
 ## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
 Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.
 - **Constraint:** the Claude app reaches custom connectors (remote MCP) from Anthropic's cloud, so

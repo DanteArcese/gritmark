@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import dev.gritmark.activity.track.ActivityType
 import dev.gritmark.activity.track.BestEffortDistance
 import dev.gritmark.activity.track.Gpx
+import dev.gritmark.activity.track.GpxReader
+import dev.gritmark.activity.track.RoutePlan
+import kotlinx.coroutines.flow.first
 import dev.gritmark.activity.track.SplitMath
 import dev.gritmark.activity.track.TrackAccumulator
 import dev.gritmark.activity.track.TrackSeries
@@ -21,8 +24,35 @@ class ActivityRepository @Inject constructor(
     private val health: HealthConnectManager,
 ) {
     private val dao = db.activityDao()
+    private val routes = db.plannedRouteDao()
+
+    // Planned routes
+    fun observeRoutes() = routes.observeAll()
+    suspend fun route(id: Long) = routes.get(id)
+    suspend fun saveRoute(id: Long, name: String, points: List<Pair<Double, Double>>, source: String = "DRAWN"): Long {
+        val r = PlannedRoute(
+            id = id, name = name.ifBlank { "Route" }, createdAt = System.currentTimeMillis(),
+            distanceMeters = RoutePlan.distance(points), points = RoutePlan.encode(points), source = source,
+        )
+        return if (id > 0) { routes.update(r); id } else routes.insert(r)
+    }
+    suspend fun importGpxRoute(xml: String, fallbackName: String): Long? {
+        val g = GpxReader.read(xml)
+        if (g.points.size < 2) return null
+        return saveRoute(0, g.name ?: fallbackName, RoutePlan.simplify(g.points), "GPX")
+    }
+    suspend fun deleteRoute(id: Long) { routes.get(id)?.let { routes.delete(it) } }
+
+    /** Typical moving speed for this activity type from your history, else a sensible default. */
+    suspend fun typicalSpeed(type: ActivityType): Double {
+        val past = dao.observeFinished().first().filter { it.type == type && it.distanceMeters > 500 && it.movingSeconds > 0 }.take(10)
+        return if (past.isNotEmpty()) past.sumOf { it.distanceMeters } / past.sumOf { it.movingSeconds } else when (type) {
+            ActivityType.RUN -> 2.8; ActivityType.RIDE -> 5.5; ActivityType.WALK -> 1.35; ActivityType.HIKE -> 1.1
+        }
+    }
 
     fun observeFinished() = dao.observeFinished()
+    suspend fun observeFinishedOnce() = dao.observeFinished().first()
     fun observeBetween(from: Long, to: Long) = dao.observeBetween(from, to)
     fun observe(id: Long): Flow<Activity?> = dao.observe(id)
     fun observeBestEfforts() = dao.observeBestEfforts()
@@ -31,7 +61,8 @@ class ActivityRepository @Inject constructor(
     suspend fun recording() = dao.recording()
     suspend fun efforts(id: Long) = dao.efforts(id)
 
-    suspend fun create(type: ActivityType, now: Long) = dao.insert(Activity(type = type, startedAt = now, title = defaultTitle(type, now)))
+    suspend fun create(type: ActivityType, now: Long, plannedRouteId: Long? = null) =
+        dao.insert(Activity(type = type, startedAt = now, title = defaultTitle(type, now), plannedRouteId = plannedRouteId))
     suspend fun addPoint(p: TrackPoint) = dao.insertPoint(p)
     suspend fun update(a: Activity) = dao.update(a)
 

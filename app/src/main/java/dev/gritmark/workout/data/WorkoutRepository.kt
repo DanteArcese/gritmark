@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import dev.gritmark.core.data.GritmarkDatabase
 import dev.gritmark.core.health.HealthConnectManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -20,7 +21,9 @@ class WorkoutRepository @Inject constructor(
 
     private val seedLock = Mutex()
 
-    suspend fun ensureSeeded() = seedLock.withLock {
+    suspend fun ensureSeeded() = seedLock.withLock { ensureSeededLocked() }
+
+    private suspend fun ensureSeededLocked() {
         if (exercises.count() == 0) exercises.insertAll(SeedExercises.all)
     }
 
@@ -53,6 +56,44 @@ class WorkoutRepository @Inject constructor(
         if (from !in list.indices || to !in list.indices) return@withTransaction
         list.add(to, list.removeAt(from))
         routines.updateItems(list.mapIndexed { idx, it -> it.copy(sortOrder = idx) })
+    }
+
+    // Import / export
+    data class ImportResult(val routines: Int, val exercises: Int, val newExercises: List<String>)
+
+    /** Resolves each exercise against the library (creating custom ones as needed) and adds the routines. */
+    suspend fun importRoutines(plan: List<PlannedRoutine>): ImportResult = db.withTransaction {
+        ensureSeededLocked()
+        val library = exercises.observeActive().first().toMutableList()
+        val created = mutableListOf<String>()
+        var count = 0
+        plan.forEach { r ->
+            val rid = routines.insert(Routine(name = r.name, notes = r.notes, sortOrder = routines.nextSortOrder()))
+            r.exercises.forEachIndexed { i, pe ->
+                val ex = ExerciseMatcher.match(pe.name, pe.equipment, library) ?: run {
+                    val e = Exercise(name = pe.name.trim(), primaryMuscle = pe.muscle ?: "Full body", equipment = pe.equipment ?: "Other", isCustom = true)
+                    e.copy(id = exercises.insert(e)).also { library += it; created += it.name }
+                }
+                routines.insertItem(RoutineExercise(
+                    routineId = rid, exerciseId = ex.id, sortOrder = i, targetSets = pe.sets,
+                    targetRepsMin = pe.repsMin, targetRepsMax = pe.repsMax, restSeconds = pe.restSeconds,
+                ))
+                count++
+            }
+        }
+        ImportResult(plan.size, count, created)
+    }
+
+    /** Which planned exercises would become new custom exercises (for the import preview). */
+    suspend fun unmatchedExercises(plan: List<PlannedRoutine>): Set<String> {
+        ensureSeeded()
+        val library = exercises.observeActive().first()
+        return plan.flatMap { it.exercises }.filter { ExerciseMatcher.match(it.name, it.equipment, library) == null }.map { it.name }.toSet()
+    }
+
+    suspend fun exportRoutines(): String {
+        val all = routines.observeAll().first()
+        return RoutineTransfer.export(all.map { it to routines.observeItems(it.id).first() })
     }
 
     // Workouts

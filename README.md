@@ -32,7 +32,8 @@ No account. No server. No ads.
 
 **Train** — a strength log in the spirit of the best lifting apps
 - 🏋️ **Exercise library** – 100+ exercises by muscle and equipment, plus your own
-- 📋 **Routines** – reorderable exercises with sets × rep range and rest targets
+- 📋 **Routines** – reorderable exercises with sets × rep range and rest targets; import/export as
+  JSON ([format](docs/ROUTINE_FORMAT.md)) — even from an AI assistant via Share → Gritmark
 - ✍️ **Live workouts** – last time's numbers next to every set, warm-up flag, RPE and notes
 - ⏱️ **Rest timer** – counts down in a notification and buzzes with the screen off
 - 🏆 **Records & charts** – heaviest set, estimated 1RM, rep records and volume over time
@@ -41,6 +42,7 @@ No account. No server. No ads.
 - 🛰️ **Screen-off recording** – foreground service with pause, auto-pause and crash recovery
 - 📈 **Clean numbers** – accuracy filtering, smoothing, splits per km/mi and elevation gain
 - 🗺️ **Route maps** – OpenStreetMap, no API key; export any activity as GPX
+- 🧭 **Route planning** – sketch a route on the map or import GPX, then follow it while recording
 - 🥇 **Best efforts** – fastest 1 km, mile, 5 km, 10 km and half; weekly and monthly totals
 
 **Eat** — a nutrient-first food diary
@@ -108,7 +110,8 @@ Material 3 · Hilt · Room · Health Connect · CameraX + ML Kit · osmdroid.
 
 ## Contributing
 
-Gritmark is a personal project, but bug reports, ideas and pull requests are welcome. Please
+Gritmark is a personal project, but bug reports, ideas and pull requests are welcome. In the app,
+**Settings → Send feedback** opens a pre-filled issue (with an optional crash report). Please
 [open an issue](https://github.com/DanteArcese/gritmark/issues/new/choose) first for anything big.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

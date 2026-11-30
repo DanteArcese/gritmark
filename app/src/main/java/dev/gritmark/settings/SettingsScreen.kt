@@ -80,7 +80,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var editWeight by remember { mutableStateOf(false) }
     var editSessions by remember { mutableStateOf(false) }
@@ -123,6 +123,13 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
 
             SettingHeader("Backup")
             BackupSection(vm)
+
+            SettingHeader("Feedback")
+            ListItem(
+                headlineContent = { Text("Send feedback") },
+                supportingContent = { Text("Report a bug or suggest an idea; opens a pre-filled GitHub issue") },
+                modifier = Modifier.clickable(onClick = onFeedback),
+            )
 
             SettingHeader("Privacy")
             Text(

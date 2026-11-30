@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -58,6 +59,9 @@ class TrainViewModel @Inject constructor(private val repo: WorkoutRepository) : 
 
     fun start(routineId: Long?, then: () -> Unit) = viewModelScope.launch { repo.startWorkout(routineId); then() }
     fun createRoutine(name: String, then: (Long) -> Unit) = viewModelScope.launch { then(repo.createRoutine(name)) }
+    fun export(out: java.io.OutputStream?, done: (String) -> Unit) = viewModelScope.launch {
+        done(runCatching { out!!.use { it.write(repo.exportRoutines().toByteArray()) } }.fold({ "Routines exported" }, { "Export failed: ${it.message}" }))
+    }
 }
 
 @Composable
@@ -65,13 +69,29 @@ fun TrainScreen(nav: NavController, onSettings: () -> Unit, vm: TrainViewModel =
     val routines by vm.routines.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     var newRoutine by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val exporter = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) vm.export(context.contentResolver.openOutputStream(uri)) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
 
     Scaffold(topBar = {
         TabTopBar("Train", onSettings) {
             IconButton(onClick = { nav.navigate(WorkoutHistoryRoute) }) { Icon(Icons.Filled.History, "History") }
             IconButton(onClick = { nav.navigate(ExerciseLibraryRoute()) }) { Icon(Icons.AutoMirrored.Filled.List, "Exercises") }
+            androidx.compose.foundation.layout.Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                    androidx.compose.material3.DropdownMenuItem({ Text("Import routines") }, onClick = { menu = false; nav.navigate(RoutineImportRoute) })
+                    androidx.compose.material3.DropdownMenuItem({ Text("Export routines") }, enabled = routines.isNotEmpty(), onClick = {
+                        menu = false; exporter.launch("gritmark-routines-${java.time.LocalDate.now()}.json")
+                    })
+                }
+            }
         }
-    }) { p ->
+    }, snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }) { p ->
         LazyColumn(
             Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -103,7 +123,7 @@ fun TrainScreen(nav: NavController, onSettings: () -> Unit, vm: TrainViewModel =
             }
             if (routines.isEmpty()) item {
                 Text(
-                    "Create a routine to start workouts with your exercises and targets pre-filled.",
+                    "Create a routine to start workouts with your exercises and targets pre-filled, or import routines from the ⋮ menu.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

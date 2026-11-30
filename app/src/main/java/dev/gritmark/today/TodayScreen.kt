@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -129,6 +130,7 @@ fun TodayScreen(nav: NavController, onSettings: () -> Unit, vm: TodayViewModel =
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text(Dates.dayYear(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium) }
             item { UpdateCard(vm, onSettings) }
+            item { CrashCard(onReport = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute(fromCrash = true)) }) }
             activeWorkout?.let { w ->
                 item { Banner("${w.name} in progress", "Started ${Dates.time(w.startedAt)}", Icons.Filled.FitnessCenter) { nav.navigate(LiveWorkoutRoute) } }
             }
@@ -229,6 +231,24 @@ private fun UpdateCard(vm: TodayViewModel, onSettings: () -> Unit) {
             if (s is dev.gritmark.core.update.UpdateState.Available) {
                 if (vm.updates.canInstall()) androidx.compose.material3.Button(onClick = { vm.installUpdate(s.release) }) { Text("Update") }
                 else androidx.compose.material3.TextButton(onClick = onSettings) { Text("Set up") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CrashCard(onReport: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var crash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(dev.gritmark.core.feedback.CrashLog.read(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { crash = dev.gritmark.core.feedback.CrashLog.read(context); onPauseOrDispose {} }
+    if (crash == null) return
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Gritmark closed unexpectedly last time", style = MaterialTheme.typography.titleMedium)
+            Text("Sending the crash report helps fix it. You'll see exactly what's sent.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                androidx.compose.material3.Button(onClick = onReport) { Text("Report") }
+                androidx.compose.material3.TextButton(onClick = { dev.gritmark.core.feedback.CrashLog.clear(context); crash = null }) { Text("Dismiss") }
             }
         }
     }

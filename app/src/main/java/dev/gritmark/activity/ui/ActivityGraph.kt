@@ -8,4 +8,6 @@ fun NavGraphBuilder.activityGraph(nav: NavController) {
     composable<RecordingRoute> { RecordingScreen(nav) }
     composable<ActivityDetailRoute> { ActivityDetailScreen(nav) }
     composable<PersonalBestsRoute> { PersonalBestsScreen(nav) }
+    composable<RoutesRoute> { RoutesScreen(nav) }
+    composable<RoutePlannerRoute> { RoutePlannerScreen(nav) }
 }

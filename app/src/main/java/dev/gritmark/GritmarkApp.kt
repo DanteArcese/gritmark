@@ -19,6 +19,7 @@ class GritmarkApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        dev.gritmark.core.feedback.CrashLog.install(this)
         Channels.create(this)
         RestDoneReceiver.restTimerInstance = restTimer
         // osmdroid: identify ourselves to the OSM tile servers and keep tiles in app storage.

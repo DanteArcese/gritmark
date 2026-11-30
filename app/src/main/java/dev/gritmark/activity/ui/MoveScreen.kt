@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
@@ -81,12 +82,13 @@ class MoveViewModel @Inject constructor(
     val health: HealthConnectManager,
 ) : ViewModel() {
     val activities = repo.observeFinished().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val routes = repo.observeRoutes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val live = recorder.stats
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
 
     init { viewModelScope.launch { recorder.restore() } }
 
-    fun start(type: ActivityType, then: () -> Unit) = viewModelScope.launch { recorder.start(type); then() }
+    fun start(type: ActivityType, routeId: Long?, then: () -> Unit) = viewModelScope.launch { recorder.start(type, routeId); then() }
     fun import(done: (Int) -> Unit) = viewModelScope.launch { done(repo.importFromHealthConnect()) }
 }
 
@@ -100,6 +102,9 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     val live by vm.live.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
     var type by remember { mutableStateOf(ActivityType.RUN) }
+    val routes by vm.routes.collectAsStateWithLifecycle()
+    var routeId by remember { mutableStateOf<Long?>(null) }
+    var routeMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -111,7 +116,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
         if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.start(type) { nav.navigate(RecordingRoute) } }
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.start(type, routeId) { nav.navigate(RecordingRoute) } }
         else denied = true
     }
     val hcLauncher = rememberLauncherForActivityResult(
@@ -121,6 +126,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     Scaffold(
         topBar = {
             TabTopBar("Move", onSettings) {
+                IconButton(onClick = { nav.navigate(RoutesRoute) }) { Icon(Icons.Filled.Map, "Routes") }
                 IconButton(onClick = { nav.navigate(PersonalBestsRoute) }) { Icon(Icons.Filled.EmojiEvents, "Personal bests") }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
@@ -153,6 +159,19 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 } else SectionCard(null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActivityType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.title) }) }
+                    }
+                    Box {
+                        val chosen = routes.firstOrNull { it.id == routeId }
+                        TextButton(onClick = { routeMenu = true }) {
+                            Text(if (chosen != null) "Route: ${chosen.name} (${Format.distance(chosen.distanceMeters, s.unitSystem)})" else "Route: none")
+                        }
+                        DropdownMenu(routeMenu, { routeMenu = false }) {
+                            DropdownMenuItem({ Text("No route") }, onClick = { routeId = null; routeMenu = false })
+                            routes.forEach { r ->
+                                DropdownMenuItem({ Text("${r.name} · ${Format.distance(r.distanceMeters, s.unitSystem)}") }, onClick = { routeId = r.id; routeMenu = false })
+                            }
+                            DropdownMenuItem({ Text("Plan or import a route…") }, onClick = { routeMenu = false; nav.navigate(RoutesRoute) })
+                        }
                     }
                     Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("Start ${type.title.lowercase()}") }
                     if (denied) Text("Gritmark needs precise location to record a route. Allow it in the app's settings.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

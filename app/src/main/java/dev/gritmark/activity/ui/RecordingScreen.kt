@@ -64,7 +64,7 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
     Scaffold(topBar = { BackTopBar(live?.type?.title ?: "Recording", { nav.popBackStack() }) }) { p ->
         if (live == null) { EmptyState("Not recording", "Start from the Move tab.", Modifier.padding(p)); return@Scaffold }
         Column(Modifier.fillMaxSize().padding(p)) {
-            RouteMap(live.route, Modifier.fillMaxWidth().weight(1f), follow = true)
+            RouteMap(live.route, Modifier.fillMaxWidth().weight(1f), follow = true, planned = live.planned)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val status = when {
                     live.status == RecordingStatus.PAUSED -> "Paused"
@@ -73,6 +73,9 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
                     else -> "Recording · GPS ±${live.gpsAccuracy?.toInt() ?: "?"} m"
                 }
                 Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                live.remainingMeters?.let { left ->
+                    Text("${live.plannedName ?: "Route"}: ${Format.distance(left, u)} to go", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                }
                 Row(Modifier.fillMaxWidth()) {
                     BigStat("Time", Format.clock(live.movingSeconds), Modifier.weight(1f))
                     BigStat("Distance", Format.distance(live.distanceMeters, u), Modifier.weight(1f))

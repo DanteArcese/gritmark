@@ -36,6 +36,8 @@ data class Activity(
     val notes: String = "",
     val source: String = ActivitySource.GRITMARK,
     val healthConnectId: String? = null,
+    /** The planned route followed, if one was chosen before starting (v5). */
+    val plannedRouteId: Long? = null,
 )
 
 @Entity(
@@ -94,4 +96,25 @@ interface ActivityDao {
     )
     fun observeBestEfforts(): Flow<List<BestEffortRow>>
     @Query("SELECT * FROM best_efforts WHERE activityId = :id") suspend fun efforts(id: Long): List<BestEffort>
+}
+
+/** A route planned before heading out (drawn on the map or imported from GPX). */
+@Entity(tableName = "planned_routes")
+data class PlannedRoute(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+    val distanceMeters: Double,
+    /** "lat,lon;lat,lon;…" — see RoutePlan.encode. */
+    val points: String,
+    val source: String = "DRAWN", // DRAWN or GPX
+)
+
+@Dao
+interface PlannedRouteDao {
+    @Query("SELECT * FROM planned_routes ORDER BY createdAt DESC") fun observeAll(): Flow<List<PlannedRoute>>
+    @Query("SELECT * FROM planned_routes WHERE id = :id") suspend fun get(id: Long): PlannedRoute?
+    @Insert suspend fun insert(r: PlannedRoute): Long
+    @Update suspend fun update(r: PlannedRoute)
+    @Delete suspend fun delete(r: PlannedRoute)
 }

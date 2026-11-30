@@ -3,6 +3,15 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.6.x — Feedback round 1
+- Import and export workout routines as JSON; share routines from another app (e.g. Claude) to
+  Gritmark. Format and an AI prompt in `docs/ROUTINE_FORMAT.md`.
+- Plan routes before you go (tap the map, loop, out-and-back, estimated time) or import GPX;
+  follow the route while recording with distance to go.
+- Fixed: barcode scanner crashing when it read a code or when leaving the screen.
+- Clearer errors when food search can't reach USDA.
+- Send feedback from Settings → a pre-filled GitHub issue; crash reports offered on Today.
+
 ## 0.6 — In-app updates
 - Automatic updates from GitHub Releases (**Settings → Updates**), with checksum verification;
   never installs mid-workout, mid-recording or while the app is open.

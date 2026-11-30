@@ -38,7 +38,17 @@ data class LiveStats(
     val gpsAccuracy: Double?,
     /** (lat, lon) per accepted point, segments separated by null. */
     val route: List<Pair<Double, Double>?>,
-)
+    /** The planned route being followed, if any. */
+    val planned: List<Pair<Double, Double>> = emptyList(),
+    val plannedName: String? = null,
+) {
+    /** Distance left on the planned route from the current position, or null without a plan. */
+    val remainingMeters: Double? get() {
+        if (planned.size < 2) return null
+        val here = route.lastOrNull { it != null } ?: return dev.gritmark.activity.track.RoutePlan.distance(planned)
+        return dev.gritmark.activity.track.RoutePlan.remaining(planned, here.first, here.second)
+    }
+}
 
 /**
  * Owns the recording in progress. The foreground service feeds it GPS fixes; screens observe
@@ -56,14 +66,17 @@ class RecordingController @Inject constructor(
     private var activity: Activity? = null
     private var status = RecordingStatus.RECORDING
     private var lastAccuracy: Double? = null
+    private var planned: List<Pair<Double, Double>> = emptyList()
+    private var plannedName: String? = null
     private val route = mutableListOf<Pair<Double, Double>?>()
 
     private val _stats = MutableStateFlow<LiveStats?>(null)
     val stats: StateFlow<LiveStats?> = _stats
 
-    suspend fun start(type: ActivityType, now: Long = System.currentTimeMillis()): Long = lock.withLock {
+    suspend fun start(type: ActivityType, plannedRouteId: Long? = null, now: Long = System.currentTimeMillis()): Long = lock.withLock {
         activity?.let { return@withLock it.id }
-        val id = repo.create(type, now)
+        val id = repo.create(type, now, plannedRouteId)
+        loadPlan(plannedRouteId)
         activity = repo.get(id)
         acc = TrackAccumulator(type)
         status = RecordingStatus.RECORDING
@@ -79,6 +92,7 @@ class RecordingController @Inject constructor(
         val a = repo.recording() ?: return@withLock false
         val pts = repo.points(a.id)
         activity = a
+        loadPlan(a.plannedRouteId)
         acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }).also { it.pause() }
         route.clear()
         var seg = pts.firstOrNull()?.segment
@@ -142,7 +156,13 @@ class RecordingController @Inject constructor(
         repo.discard(id)
     }
 
-    private fun reset() { activity = null; acc = null; route.clear(); _stats.value = null }
+    private suspend fun loadPlan(id: Long?) {
+        val r = id?.let { repo.route(it) }
+        planned = r?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
+        plannedName = r?.name
+    }
+
+    private fun reset() { activity = null; acc = null; route.clear(); planned = emptyList(); plannedName = null; _stats.value = null }
 
     private fun publish() {
         val a = activity ?: return
@@ -154,6 +174,7 @@ class RecordingController @Inject constructor(
             averageSpeedMps = t.averageSpeed(), elevationGainMeters = t.elevationGain,
             autoPaused = t.autoPaused && status == RecordingStatus.RECORDING,
             gpsAccuracy = lastAccuracy, route = route.toList(),
+            planned = planned, plannedName = plannedName,
         )
     }
 

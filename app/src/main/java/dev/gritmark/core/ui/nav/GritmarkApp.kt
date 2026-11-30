@@ -22,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import dev.gritmark.activity.ui.MoveScreen
 import dev.gritmark.activity.ui.activityGraph
 import dev.gritmark.nutrition.ui.EatScreen
@@ -44,12 +45,13 @@ private val tabs = listOf(
 )
 
 @Composable
-fun GritmarkNav(openSettingsAtStart: Boolean = false) {
+fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: Boolean = false) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val onTab = tabs.any { t -> dest?.hasRoute(t.cls) == true }
     androidx.compose.runtime.LaunchedEffect(openSettingsAtStart) { if (openSettingsAtStart) nav.navigate(SettingsRoute) }
+    androidx.compose.runtime.LaunchedEffect(openImportAtStart) { if (openImportAtStart) nav.navigate(dev.gritmark.workout.ui.RoutineImportRoute) }
 
     Scaffold(
         bottomBar = {
@@ -78,7 +80,10 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false) {
             composable<MoveRoute> { MoveScreen(nav, openSettings) }
             composable<EatRoute> { EatScreen(nav, openSettings) }
             composable<ProgressRoute> { ProgressScreen(openSettings) }
-            composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
+            composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onFeedback = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute()) }) }
+            composable<dev.gritmark.core.feedback.FeedbackRoute> { e ->
+                dev.gritmark.core.feedback.FeedbackScreen(nav, e.toRoute<dev.gritmark.core.feedback.FeedbackRoute>().fromCrash)
+            }
             workoutGraph(nav)
             nutritionGraph(nav)
             activityGraph(nav)

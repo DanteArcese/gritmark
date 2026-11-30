@@ -10,6 +10,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 2 | exercises, routines, routine_exercises, workouts, workout_exercises, workout_sets |
 | 3 | foods, food_nutrients, serving_sizes, recipes, recipe_ingredients, diary_entries, saved_meals, saved_meal_items, nutrient_targets |
 | 4 | activities, track_points, best_efforts |
+| 5 | planned_routes; activities.plannedRouteId |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -43,6 +44,8 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 - **TrackPoint**: id, activityId, timestamp, lat, lon, altitudeMeters?, accuracyMeters, speedMps?,
   segment (increments on each resume; no distance is counted between segments). Every accepted
   fix is written immediately, so a recording survives the app being killed.
+- **PlannedRoute** (v5): id, name, createdAt, distanceMeters, points ("lat,lon;…"), source
+  (DRAWN, GPX). Activity gains `plannedRouteId?` for the route followed.
 - **BestEffort**: activityId, distanceKey (`K1`, `MILE`, `K5`, `K10`, `HALF`, `K20`, `K40`),
   seconds — fastest moving time over that distance inside the activity, computed on save.
 - Splits are computed on the fly from the stored track (`activity/track/Splits.kt`).
