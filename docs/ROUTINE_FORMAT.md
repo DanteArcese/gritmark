@@ -5,6 +5,10 @@ You can write the file by hand, export one from Gritmark and edit it, or ask an 
 write it — then **share the reply to Gritmark** (Share → Gritmark) or paste it on the import
 screen. You'll see a preview before anything is saved.
 
+> **In the app:** every import screen (and the empty Train, Plans and Run workouts screens) has
+> **Copy AI prompt** and **Copy template**, so you don't need this page to get started. It's the
+> full reference.
+
 ## Example
 
 ```json

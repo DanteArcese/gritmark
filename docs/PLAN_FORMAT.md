@@ -1,9 +1,13 @@
 # Training plan format
 
 A **training plan** maps the days of a multi-week program to sessions: lifts (your routines),
-runs and anything else. Import one from **Train → Plan → ⋮ → Import plan** (file, paste, or
+runs and anything else. Import one from **Train → ⋮ → Training plans → Import** (file, paste, or
 Share → Gritmark from another app), check the preview, and it becomes your active plan. Export
 any plan from the same screen.
+
+> **In the app:** every import screen (and the empty Train, Plans and Run workouts screens) has
+> **Copy AI prompt** and **Copy template**, so you don't need this page to get started. It's the
+> full reference.
 
 ## Example — 12 weeks, 3 lifts + 3 runs
 

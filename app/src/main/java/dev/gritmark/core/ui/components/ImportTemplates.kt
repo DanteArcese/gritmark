@@ -163,3 +163,25 @@ fun TemplateHelp(t: ImportTemplate) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
+
+/**
+ * Empty-state block for screens that can be filled by importing: what it's for, then the same
+ * options as the import screens (copy the AI prompt or template, or open the import screen).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ImportOptions(t: ImportTemplate, intro: String, onImport: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    androidx.compose.foundation.layout.Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(intro, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "To import ${t.what}: copy the AI prompt into an assistant and describe yours, then share the reply to Gritmark, or open Import and paste it.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { copyToClipboard(context, "Gritmark prompt", t.prompt) }, label = { Text("Copy AI prompt") })
+            AssistChip(onClick = { copyToClipboard(context, "Gritmark template", t.example) }, label = { Text("Copy template") })
+            AssistChip(onClick = onImport, label = { Text("Import") })
+        }
+    }
+}

@@ -3,6 +3,10 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.17 — Import options everywhere
+- The empty Train, Training plans and Run workouts screens offer the same choices as the import
+  screens: Copy AI prompt, Copy template and Import.
+
 ## 0.16 — Shortcuts and widget
 - Long-press the app icon: **Log food** (opens the meal for the time of day), **Start run**
   (asks for location if needed, then records), **Workout** (resumes, starts today's planned

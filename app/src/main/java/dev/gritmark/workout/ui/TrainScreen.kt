@@ -125,10 +125,10 @@ fun TrainScreen(nav: NavController, onSettings: () -> Unit, vm: TrainViewModel =
                 }
             }
             if (routines.isEmpty()) item {
-                Text(
-                    "Create a routine to start workouts with your exercises and targets pre-filled, or import routines from the ⋮ menu.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                dev.gritmark.core.ui.components.ImportOptions(
+                    dev.gritmark.core.ui.components.ImportTemplate.ROUTINES,
+                    "Create a routine with New to start workouts with your exercises and targets pre-filled, or import some.",
+                    onImport = { nav.navigate(RoutineImportRoute) },
                 )
             }
             items(routines, key = { it.id }) { r -> RoutineCard(r, enabled = active == null, nav, vm) }

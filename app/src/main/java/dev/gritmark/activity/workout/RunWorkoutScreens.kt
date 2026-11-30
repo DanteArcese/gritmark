@@ -127,8 +127,7 @@ fun RunWorkoutsScreen(nav: NavController, vm: RunWorkoutsViewModel = hiltViewMod
             }
             if (list?.isEmpty() == true) item {
                 SectionCard("No workouts yet") {
-                    Text("Create one, or import some: the import screen has a template and an AI prompt to copy.")
-                    OutlinedButton(onClick = { nav.navigate(RunWorkoutImportRoute) }) { Text("Import") }
+                    dev.gritmark.core.ui.components.ImportOptions(dev.gritmark.core.ui.components.ImportTemplate.RUN_WORKOUTS, "Create one with New workout, or import some.", onImport = { nav.navigate(RunWorkoutImportRoute) })
                 }
             }
             items(list.orEmpty(), key = { it.id }) { w ->

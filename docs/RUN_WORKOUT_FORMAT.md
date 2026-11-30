@@ -5,6 +5,10 @@ cool-down. Pick one on **Move** before you start; the recorder follows the steps
 vibrates and (if *Settings → Voice cues* is on) speaks each step, with the screen off. The
 activity's summary then shows a row per step with its time, distance and pace against target.
 
+> **In the app:** every import screen (and the empty Train, Plans and Run workouts screens) has
+> **Copy AI prompt** and **Copy template**, so you don't need this page to get started. It's the
+> full reference.
+
 Create workouts in **Move → ⋮ → Run workouts**, or import them there (file, paste, or
 Share → Gritmark from another app). Plans can point a run session at a workout (see
 [PLAN_FORMAT.md](PLAN_FORMAT.md)).

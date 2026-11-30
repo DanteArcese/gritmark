@@ -4,6 +4,10 @@
 finished Gritmark workout, so "last time" numbers, records, charts and progression suggestions
 work from day one. The file is read on the phone; nothing is uploaded.
 
+> **In the app:** every import screen (and the empty Train, Plans and Run workouts screens) has
+> **Copy AI prompt** and **Copy template**, so you don't need this page to get started. It's the
+> full reference.
+
 The importer recognises the format from the header row. Columns are matched by name, so their
 order and any extra columns don't matter; `,` `;` and tab delimiters all work, as do decimal
 commas (`82,5`).

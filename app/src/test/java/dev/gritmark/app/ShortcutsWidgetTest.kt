@@ -102,4 +102,11 @@ class ShortcutsWidgetTest {
         assertEquals("Today: Lift A ✓", WidgetText.title(s.copy(planned = "Lift A", plannedDone = true)))
         assertEquals("300 kcal eaten", WidgetText.calories(WidgetState(300.0, null, 0, 0, null, false)))
     }
+
+    @Test fun emptyTrainOffersImportOptions() {
+        compose.onAllNodesWithText("Train").fetchSemanticsNodes() // tabs are there
+        links.pending.value = ReminderLink.TRAIN to 0L
+        waitFor("Copy AI prompt")
+        waitFor("Copy template")
+    }
 }

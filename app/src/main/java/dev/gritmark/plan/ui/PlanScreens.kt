@@ -151,9 +151,10 @@ fun PlansScreen(nav: NavController, vm: PlansViewModel = hiltViewModel()) {
     ) { p ->
         LazyColumn(Modifier.fillMaxSize().padding(p)) {
             if (plans.isEmpty()) item {
-                Text(
-                    "A plan puts your routines and runs on days of the week for a set number of weeks. Today then shows what's planned, and missed sessions are easy to spot. Build one here, or import one: the import screen has a template and a prompt you can copy into an AI assistant.",
-                    Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                dev.gritmark.core.ui.components.ImportOptions(
+                    dev.gritmark.core.ui.components.ImportTemplate.PLAN,
+                    "A plan puts your routines and runs on days of the week for a set number of weeks. Today then shows what's planned, and missed sessions are easy to spot. Build one with New plan, or import one.",
+                    onImport = { nav.navigate(PlanImportRoute) }, modifier = Modifier.padding(16.dp),
                 )
             }
             items(plans, key = { it.id }) { pl ->
