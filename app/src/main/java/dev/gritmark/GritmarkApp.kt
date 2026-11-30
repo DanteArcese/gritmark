@@ -15,6 +15,7 @@ class GritmarkApp : Application() {
     @Inject lateinit var restTimer: RestTimer
     @Inject lateinit var settings: dev.gritmark.core.settings.SettingsRepository
     @Inject lateinit var updates: dev.gritmark.core.update.UpdateManager
+    @Inject lateinit var reminders: dev.gritmark.core.remind.ReminderScheduler
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     override fun onCreate() {
@@ -27,6 +28,10 @@ class GritmarkApp : Application() {
             userAgentValue = "Gritmark/${BuildConfig.VERSION_NAME} (Android)"
             osmdroidBasePath = java.io.File(filesDir, "osmdroid")
             osmdroidTileCache = java.io.File(cacheDir, "osmdroid-tiles")
+        }
+        // Reminders: (re)arm whenever their settings change, and on every app start.
+        appScope.launch {
+            settings.settings.map { it.reminders }.distinctUntilChanged().collect { reminders.scheduleAll(it) }
         }
         // Self-updates from GitHub Releases (only for builds made by the release workflow).
         if (updates.supported) appScope.launch {

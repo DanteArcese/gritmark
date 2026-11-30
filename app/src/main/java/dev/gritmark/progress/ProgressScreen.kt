@@ -69,6 +69,7 @@ class ProgressViewModel @Inject constructor(
     activities: ActivityRepository,
     private val nutrition: NutritionRepository,
     settings: SettingsRepository,
+    val links: dev.gritmark.core.remind.ReminderLinks,
 ) : ViewModel() {
     private val today = LocalDate.now()
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
@@ -106,6 +107,9 @@ fun ProgressScreen(nav: androidx.navigation.NavController, onSettings: () -> Uni
     val avg by vm.averages.collectAsStateWithLifecycle()
     val targets by vm.targets.collectAsStateWithLifecycle()
     var logWeight by remember { mutableStateOf(false) }
+    // A weigh-in reminder was tapped: open the log dialog straight away.
+    val weighIn by vm.links.openWeighIn.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(weighIn) { if (weighIn) { logWeight = true; vm.links.openWeighIn.value = false } }
     var showAll by remember { mutableStateOf(false) }
     val u = s.unitSystem
 

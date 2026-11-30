@@ -40,6 +40,8 @@ No account. No server. No ads.
 - ⏱️ **Rest timer** – counts down in a notification and buzzes with the screen off
 - 🗓️ **Training plans** – multi-week programs by weekday; Today shows the session to do, the
   week view shows what's done or missed ([format](docs/PLAN_FORMAT.md))
+- 🔔 **Reminders** – train (today's plan session), missed-session nudge, weigh-in, food log and
+  weekly goal at risk; all optional and quiet once done
 - 🏆 **Records & charts** – heaviest set, estimated 1RM, rep records and volume over time
 
 **Move** — GPS tracking for runs, rides, walks and hikes

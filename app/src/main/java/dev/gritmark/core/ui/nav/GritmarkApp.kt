@@ -54,6 +54,16 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
     val dest = entry?.destination
     val onTab = tabs.any { t -> dest?.hasRoute(t.cls) == true }
     androidx.compose.runtime.LaunchedEffect(openSettingsAtStart) { if (openSettingsAtStart) nav.navigate(SettingsRoute) }
+    // Reminder taps: open the right screen (or start today's planned session).
+    val linkVm: dev.gritmark.core.remind.ReminderLinkViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        linkVm.links.pending.collect { p ->
+            if (p == null) return@collect
+            linkVm.links.pending.value = null
+            val route = linkVm.resolve(p.first, p.second)
+            nav.navigate(route) { launchSingleTop = true }
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(openImportAtStart) {
         when (openImportAtStart) {
             ImportTarget.ROUTINES -> nav.navigate(dev.gritmark.workout.ui.RoutineImportRoute)
@@ -90,7 +100,14 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             composable<MoveRoute> { MoveScreen(nav, openSettings) }
             composable<EatRoute> { EatScreen(nav, openSettings) }
             composable<ProgressRoute> { ProgressScreen(nav, openSettings) }
-            composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onFeedback = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute()) }) }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onFeedback = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute()) },
+                    onReminders = { nav.navigate(dev.gritmark.settings.RemindersRoute) },
+                )
+            }
+            composable<dev.gritmark.settings.RemindersRoute> { dev.gritmark.settings.RemindersScreen(onBack = { nav.popBackStack() }) }
             composable<dev.gritmark.core.feedback.FeedbackRoute> { e ->
                 dev.gritmark.core.feedback.FeedbackScreen(nav, e.toRoute<dev.gritmark.core.feedback.FeedbackRoute>().fromCrash)
             }

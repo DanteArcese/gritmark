@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.11 — Reminders (#6)
+- Settings → Reminders: training (chosen weekdays and time; uses today's plan session when you
+  follow a plan), an evening missed-session nudge, weigh-in, food log (fewer than N entries) and
+  weekly goal at risk. All off by default.
+- Each reminder stays quiet when the thing is already done, has its own notification channel,
+  and opens the right place: starts today's planned session, Train, Eat, or the weigh-in dialog.
+- Alarms survive Doze, reboots, app updates and clock or time-zone changes.
+
 ## 0.10 — Structured run workouts (#3)
 - Build run workouts from warm-up, work, recovery and cool-down steps (time or distance), with
   repeats and optional pace targets: a range in your units or a training-pace zone.

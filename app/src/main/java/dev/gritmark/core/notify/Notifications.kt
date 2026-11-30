@@ -40,5 +40,11 @@ object Channels {
                 description = "New Gritmark versions from GitHub"
             }
         )
+        // One channel per reminder type so each can be silenced in Android settings.
+        dev.gritmark.core.remind.ReminderType.entries.forEach { t ->
+            nm.createNotificationChannel(
+                NotificationChannel(t.channel, t.channelName, NotificationManager.IMPORTANCE_DEFAULT).apply { description = t.description }
+            )
+        }
     }
 }

@@ -82,7 +82,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var editWeight by remember { mutableStateOf(false) }
     var editSessions by remember { mutableStateOf(false) }
@@ -115,6 +115,16 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, vm: Settings
                 headlineContent = { Text("Distance per week") },
                 trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
                 modifier = Modifier.clickable { editDistance = true },
+            )
+
+            SettingHeader("Reminders")
+            ListItem(
+                headlineContent = { Text("Reminders") },
+                supportingContent = {
+                    val on = dev.gritmark.core.remind.ReminderType.entries.count { s.reminders.of(it).enabled }
+                    Text(if (on == 0) "Training, weigh-in, food log and weekly goal: all off" else "$on on")
+                },
+                modifier = Modifier.clickable(onClick = onReminders),
             )
 
             SettingHeader("Recording")

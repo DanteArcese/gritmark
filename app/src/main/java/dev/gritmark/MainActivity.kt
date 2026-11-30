@@ -15,16 +15,22 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    companion object { const val EXTRA_OPEN_SETTINGS = "open_settings" }
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "open_settings"
+        const val EXTRA_LINK = "reminder_link"
+        const val EXTRA_SESSION = "reminder_session"
+    }
 
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var inbox: dev.gritmark.workout.ui.SharedTextInbox
+    @Inject lateinit var reminderLinks: dev.gritmark.core.remind.ReminderLinks
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val shared = sharedText(intent)
         if (shared != null) inbox.text.value = shared
+        if (savedInstanceState == null) takeReminderLink(intent)
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(UserSettings())
             GritmarkTheme(settings.themeMode) { GritmarkNav(
@@ -41,6 +47,17 @@ class MainActivity : ComponentActivity() {
                     },
                 ) }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        takeReminderLink(intent)
+    }
+
+    private fun takeReminderLink(i: android.content.Intent?) {
+        val link = i?.getStringExtra(EXTRA_LINK)?.let { runCatching { dev.gritmark.core.remind.ReminderLink.valueOf(it) }.getOrNull() } ?: return
+        reminderLinks.pending.value = link to i.getLongExtra(EXTRA_SESSION, 0L)
+        i.removeExtra(EXTRA_LINK)
     }
 
     /** Text shared to Gritmark (Share → Gritmark), e.g. routines written by an assistant. */
