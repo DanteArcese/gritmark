@@ -152,7 +152,7 @@ fun PlansScreen(nav: NavController, vm: PlansViewModel = hiltViewModel()) {
         LazyColumn(Modifier.fillMaxSize().padding(p)) {
             if (plans.isEmpty()) item {
                 Text(
-                    "A plan puts your routines and runs on days of the week for a set number of weeks. Today then shows what's planned, and missed sessions are easy to spot. Build one here or import one (see docs/PLAN_FORMAT.md, which includes a prompt for an AI assistant).",
+                    "A plan puts your routines and runs on days of the week for a set number of weeks. Today then shows what's planned, and missed sessions are easy to spot. Build one here, or import one: the import screen has a template and a prompt you can copy into an AI assistant.",
                     Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -507,7 +507,9 @@ fun PlanImportScreen(nav: NavController, vm: PlanImportViewModel = hiltViewModel
     }
     Scaffold(topBar = { BackTopBar("Import plan", { nav.popBackStack() }) }) { p ->
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Paste a plan, pick a .json file, or share one from another app. Format and an AI prompt: docs/PLAN_FORMAT.md.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Paste a plan, pick a .json file, or share one from another app to Gritmark.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { dev.gritmark.core.ui.components.TemplateHelp(dev.gritmark.core.ui.components.ImportTemplate.PLAN) }
+            item { dev.gritmark.core.ui.components.TemplateActions(dev.gritmark.core.ui.components.ImportTemplate.PLAN, onUse = vm::setText) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Pick file") }

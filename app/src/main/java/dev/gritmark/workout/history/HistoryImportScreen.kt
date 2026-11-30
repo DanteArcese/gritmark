@@ -109,11 +109,20 @@ fun HistoryImportScreen(nav: NavController, vm: HistoryImportViewModel = hiltVie
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(
-                    "Bring workouts over from Strong, Hevy or any app that exports CSV (generic format: docs/HISTORY_IMPORT.md). They're saved as finished workouts, so last-time numbers, records and charts use them. The file stays on your phone.",
+                    "Bring workouts over from Strong, Hevy or any app that exports CSV (or the generic CSV below). They're saved as finished workouts, so last-time numbers, records and charts use them. The file stays on your phone.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item { OutlinedButton(onClick = { pick.launch(arrayOf("text/*", "application/csv", "application/octet-stream")) }) { Text("Pick export file") } }
+            item {
+                var pasted by remember { mutableStateOf("") }
+                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Another app or a spreadsheet? Use the generic CSV: copy the template, or copy the AI prompt and give an assistant your log, then paste the result here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    dev.gritmark.core.ui.components.TemplateActions(dev.gritmark.core.ui.components.ImportTemplate.HISTORY, onUse = { pasted = it })
+                    androidx.compose.material3.OutlinedTextField(pasted, { pasted = it }, label = { Text("Or paste CSV") }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 240.dp))
+                    Button(enabled = pasted.isNotBlank(), onClick = { vm.load(pasted) }) { Text("Read pasted CSV") }
+                }
+            }
             result?.let { r -> item { SectionCard("Done") { Text(r); Button(onClick = { nav.popBackStack() }) { Text("Back") } } } }
             if (busy) item { Text("Reading…") }
             val v = pv

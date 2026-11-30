@@ -127,7 +127,7 @@ fun RunWorkoutsScreen(nav: NavController, vm: RunWorkoutsViewModel = hiltViewMod
             }
             if (list?.isEmpty() == true) item {
                 SectionCard("No workouts yet") {
-                    Text("Create one, or import a file (format: docs/RUN_WORKOUT_FORMAT.md).")
+                    Text("Create one, or import some: the import screen has a template and an AI prompt to copy.")
                     OutlinedButton(onClick = { nav.navigate(RunWorkoutImportRoute) }) { Text("Import") }
                 }
             }
@@ -342,7 +342,9 @@ fun RunWorkoutImportScreen(nav: NavController, vm: RunWorkoutImportViewModel = h
     }
     Scaffold(topBar = { BackTopBar("Import run workouts", { nav.popBackStack() }) }) { p ->
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Paste workouts, pick a .json file, or share one from another app. Format and an AI prompt: docs/RUN_WORKOUT_FORMAT.md.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Paste workouts, pick a .json file, or share one from another app to Gritmark.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { dev.gritmark.core.ui.components.TemplateHelp(dev.gritmark.core.ui.components.ImportTemplate.RUN_WORKOUTS) }
+            item { dev.gritmark.core.ui.components.TemplateActions(dev.gritmark.core.ui.components.ImportTemplate.RUN_WORKOUTS, onUse = vm::setText) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Pick file") }

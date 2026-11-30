@@ -39,7 +39,7 @@ object HistoryFormats {
             col("exercise_title") != null && col("start_time") != null -> HistoryFormat.HEVY
             col("Exercise Name") != null && col("Set Order") != null -> HistoryFormat.STRONG
             col("exercise") != null && col("date") != null -> HistoryFormat.GENERIC
-            else -> return ParsedHistory(null, emptyList(), listOf("Unrecognised columns: ${rows.first().joinToString()}. See docs/HISTORY_IMPORT.md."), false)
+            else -> return ParsedHistory(null, emptyList(), listOf("Unrecognised columns: ${rows.first().joinToString()}. Use the generic CSV (Copy template on this screen)."), false)
         }
         val problems = mutableListOf<String>()
         val c = when (format) {

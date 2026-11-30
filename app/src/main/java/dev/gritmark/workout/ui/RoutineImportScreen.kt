@@ -94,10 +94,12 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(
-                    "Paste routines in Gritmark's format, pick a .json file, or share a reply from another app (e.g. Claude) to Gritmark. See docs/ROUTINE_FORMAT.md in the repo for the format and a prompt to use.",
+                    "Paste routines, pick a .json file, or share a reply from another app (e.g. Claude) to Gritmark.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            item { dev.gritmark.core.ui.components.TemplateHelp(dev.gritmark.core.ui.components.ImportTemplate.ROUTINES) }
+            item { dev.gritmark.core.ui.components.TemplateActions(dev.gritmark.core.ui.components.ImportTemplate.ROUTINES, onUse = vm::setText) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pick.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Pick file") }

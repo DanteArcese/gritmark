@@ -3,6 +3,12 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.15 — Templates you can copy
+- Every import screen (routines, plans, run workouts, lifting history) has **Copy AI prompt**,
+  **Copy template** and **Use template**. The prompt carries the format, so an assistant can
+  write a file Gritmark imports without anyone opening the docs.
+- History import also takes pasted CSV.
+
 ## 0.14 — Route planner upgrades
 - Search for a place or address (OpenStreetMap via Photon) and jump the map there.
 - "My location" button and a dot showing where you are.
