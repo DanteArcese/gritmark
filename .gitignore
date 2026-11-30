@@ -1,0 +1,21 @@
+# Android / Gradle
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Secrets — this repo is public
+local.properties
+secrets.properties
+.env
+google-services.json
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
