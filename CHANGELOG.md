@@ -4,6 +4,8 @@ Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
 ## 0.17 — Import options everywhere
+- Adding food: Breakfast / Lunch / Dinner / Snacks chips on the add screen, so the meal guessed
+  by the Log food shortcut or widget (from the time of day) can be switched before logging.
 - The empty Train, Training plans and Run workouts screens offer the same choices as the import
   screens: Copy AI prompt, Copy template and Import.
 

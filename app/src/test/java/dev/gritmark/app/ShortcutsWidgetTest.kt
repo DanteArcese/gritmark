@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -72,6 +73,11 @@ class ShortcutsWidgetTest {
     @Test fun logFoodOpensTheMealForNow() {
         links.pending.value = ReminderLink.LOG_FOOD to 0L
         waitFor("Add to ${ReminderLinks.mealAt(java.time.LocalTime.now().hour).title}")
+        // The guess can be wrong: the meal is switchable on the screen.
+        val other = if (ReminderLinks.mealAt(java.time.LocalTime.now().hour) == Meal.BREAKFAST) Meal.DINNER else Meal.BREAKFAST
+        compose.onAllNodesWithText(other.title).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        compose.onAllNodesWithText(other.title)[0].performClick()
+        waitFor("Add to ${other.title}")
     }
 
     @Test fun workoutWithoutPlanOpensTrain() {

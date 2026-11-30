@@ -79,7 +79,8 @@ data class SearchState(
 class AddFoodViewModel @Inject constructor(private val repo: NutritionRepository, handle: SavedStateHandle) : ViewModel() {
     val route = handle.toRoute<AddFoodRoute>()
     val date: LocalDate? = route.date.takeIf { it.isNotBlank() }?.let(LocalDate::parse)
-    val meal: Meal? = route.meal.takeIf { it.isNotBlank() }?.let { Meal.valueOf(it) }
+    /** Starts as the meal you tapped (or a guess from the time of day) and can be switched on screen. */
+    val meal = MutableStateFlow(route.meal.takeIf { it.isNotBlank() }?.let { Meal.valueOf(it) })
     val recent = repo.observeRecent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val favorites = repo.observeFavorites().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val mine = repo.observeMine().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -115,11 +116,11 @@ class AddFoodViewModel @Inject constructor(private val repo: NutritionRepository
     }
 
     fun quickAdd(name: String, kcal: Double, p: Double, c: Double, f: Double, then: () -> Unit) = viewModelScope.launch {
-        repo.quickAdd(date ?: return@launch, meal ?: return@launch, name, kcal, p, c, f); then()
+        repo.quickAdd(date ?: return@launch, meal.value ?: return@launch, name, kcal, p, c, f); then()
     }
 
     fun logMeal(id: Long, then: () -> Unit) = viewModelScope.launch {
-        repo.logSavedMeal(id, date ?: return@launch, meal ?: return@launch); then()
+        repo.logSavedMeal(id, date ?: return@launch, meal.value ?: return@launch); then()
     }
 
     fun deleteMeal(id: Long) = viewModelScope.launch { repo.deleteSavedMeal(id) }
@@ -138,12 +139,13 @@ fun AddFoodScreen(nav: NavController, vm: AddFoodViewModel = hiltViewModel()) {
     var tab by remember { mutableIntStateOf(0) }
     var quickAdd by remember { mutableStateOf(false) }
     var newRecipe by remember { mutableStateOf(false) }
-    val r = vm.route
+    val meal by vm.meal.collectAsStateWithLifecycle()
+    val r = vm.route.copy(meal = meal?.name ?: vm.route.meal)
 
     fun open(foodId: Long) = nav.navigate(FoodDetailRoute(foodId, r.date, r.meal, recipeId = r.recipeId))
 
     Scaffold(topBar = {
-        BackTopBar(if (forRecipe) "Add ingredient" else "Add to ${vm.meal?.title ?: "diary"}", { nav.popBackStack() }) {
+        BackTopBar(if (forRecipe) "Add ingredient" else "Add to ${meal?.title ?: "diary"}", { nav.popBackStack() }) {
             IconButton(onClick = { nav.navigate(BarcodeScanRoute(r.date, r.meal, r.recipeId)) }) { Icon(Icons.Filled.QrCodeScanner, "Scan barcode") }
         }
     }) { p ->
@@ -156,6 +158,9 @@ fun AddFoodScreen(nav: NavController, vm: AddFoodViewModel = hiltViewModel()) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
+            if (!forRecipe && meal != null) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Meal.entries.forEach { m -> androidx.compose.material3.FilterChip(meal == m, { vm.meal.value = m }, { Text(m.title) }) }
+            }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!forRecipe) AssistChip(onClick = { quickAdd = true }, label = { Text("Quick add") })
                 AssistChip(onClick = { nav.navigate(CustomFoodRoute(date = r.date, meal = r.meal, recipeId = r.recipeId)) }, label = { Text("Create food") })
