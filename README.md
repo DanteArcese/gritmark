@@ -1,48 +1,126 @@
-# Gritmark
+<div align="center">
 
-An all-in-one Android fitness app: strength training log, run/bike GPS tracking, and food &
-nutrient tracking. Local-first, no accounts, no ads. Syncs with other apps through
-Health Connect.
+<img src="assets/readme/logo.svg" alt="Gritmark" width="420">
 
-## Status
-Milestones 1–5 of [`docs/PLAN.md`](docs/PLAN.md) are done, plus backup/restore from Milestone 6:
+**Lift, run, eat — one app, all on your phone.**<br>
+A free, open-source strength log, run & ride GPS tracker and food diary for Android.<br>
+No account. No server. No ads.
 
-- **Train**: 107-exercise library + custom exercises, routines with targets, live workout logging
-  with "previous" values, warm-ups, RPE, notes, a rest timer that works with the screen off,
-  history, personal records, and 1RM/volume charts.
-- **Move**: GPS recording for runs, rides, walks and hikes in a foreground service, with
-  filtering, auto-pause, splits, elevation, an OpenStreetMap route, best efforts, weekly/monthly
-  totals and GPX export.
-- **Eat**: diary by meal, USDA FoodData Central search, barcode scanning (Open Food Facts → USDA),
-  servings, quick add, recent/favorites/saved meals, custom foods, recipes, 38 tracked nutrients
-  with editable targets (FDA Daily Values by default).
-- **Today / Progress**: calories in vs estimated burn, goals and streaks, body weight trend,
-  weekly volume and distance, nutrient averages.
-- **Health Connect**: writes workouts, runs/rides with routes and distance, nutrition and weight;
-  can import runs/rides recorded by other apps.
+<a href="https://github.com/DanteArcese/gritmark/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/DanteArcese/gritmark/release.yml?style=flat-square&label=build&labelColor=1C1B1F"></a>
+<a href="https://github.com/DanteArcese/gritmark/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DanteArcese/gritmark?style=flat-square&labelColor=1C1B1F&color=FF6B2C"></a>
+<a href="https://github.com/DanteArcese/gritmark/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/DanteArcese/gritmark/total?style=flat-square&labelColor=1C1B1F&color=FF6B2C"></a>
+<img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?style=flat-square&logo=android&logoColor=white&labelColor=1C1B1F">
+<a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-FF6B2C?style=flat-square&labelColor=1C1B1F"></a>
 
-## Build and install
-Requirements: Android Studio (or JDK 17+ and the Android SDK), a phone on Android 9+.
+<br><br>
 
-1. Create `local.properties` in the repo root (Android Studio does the first line):
-   ```
-   sdk.dir=/path/to/Android/sdk
-   USDA_API_KEY=your-free-key-from-fdc.nal.usda.gov
-   ```
-2. Plug in the phone with USB debugging on, then:
-   ```
-   ./gradlew installDebug          # or installRelease for the smaller, optimised build
-   ```
-3. Run the tests: `./gradlew testDebugUnitTest` (JVM + Robolectric; no device needed).
+<a href="https://github.com/DanteArcese/gritmark/releases/latest"><img src="assets/readme/badge-android.svg" alt="Download the Android APK" height="56"></a>
 
-See **Owner to-do** in `docs/PLAN.md` for the first-run permissions and phone settings.
+[Download](#download) · [Features](#features) · [Changelog](CHANGELOG.md) · [Roadmap](docs/PLAN.md) · [Contributing](CONTRIBUTING.md)
 
-## Docs
-- [`CLAUDE.md`](CLAUDE.md) — project rules and stack for Claude Code
-- [`docs/PLAN.md`](docs/PLAN.md) — build plan, owner to-dos, known limits
-- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — database and Health Connect mapping
+</div>
 
-## Data sources
-- Food search and nutrients: [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain)
-- Barcode lookups: [Open Food Facts](https://world.openfoodfacts.org/) (ODbL)
-- Maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, via osmdroid
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-today.png" width="19%" alt="Today">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-workout.png" width="19%" alt="Live workout">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-run.png" width="19%" alt="Run summary">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06-eat.png" width="19%" alt="Food diary">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08-progress.png" width="19%" alt="Progress">
+</p>
+
+## Features
+
+**Train** — a strength log in the spirit of the best lifting apps
+- 🏋️ **Exercise library** – 100+ exercises by muscle and equipment, plus your own
+- 📋 **Routines** – reorderable exercises with sets × rep range and rest targets
+- ✍️ **Live workouts** – last time's numbers next to every set, warm-up flag, RPE and notes
+- ⏱️ **Rest timer** – counts down in a notification and buzzes with the screen off
+- 🏆 **Records & charts** – heaviest set, estimated 1RM, rep records and volume over time
+
+**Move** — GPS tracking for runs, rides, walks and hikes
+- 🛰️ **Screen-off recording** – foreground service with pause, auto-pause and crash recovery
+- 📈 **Clean numbers** – accuracy filtering, smoothing, splits per km/mi and elevation gain
+- 🗺️ **Route maps** – OpenStreetMap, no API key; export any activity as GPX
+- 🥇 **Best efforts** – fastest 1 km, mile, 5 km, 10 km and half; weekly and monthly totals
+
+**Eat** — a nutrient-first food diary
+- 🔎 **Food search** – USDA FoodData Central, cached on the phone
+- 📷 **Barcode scanner** – Open Food Facts, then USDA, then enter it yourself
+- 🥗 **38 nutrients** – macros, vitamins and minerals against targets you can edit
+- 🍲 **Recipes & meals** – custom foods, recipes per serving, saved meals, copy yesterday
+
+**Progress**
+- 🔥 **Today** – calories in vs. estimated burn, today's training, weekly goals and streaks
+- ⚖️ **Body weight** – trend line that ignores day-to-day noise
+- 🔄 **Health Connect** – shares workouts, routes, nutrition and weight with other apps
+- 💾 **Backup** – the whole app in one file, restore on any phone
+
+## Download
+
+| | |
+|---|---|
+| **Android 9+** | [**Latest APK from GitHub Releases**](https://github.com/DanteArcese/gritmark/releases/latest) — every push to `main` publishes a new signed build |
+| **Updates** | Built in: **Settings → Updates**. Gritmark checks GitHub every few hours and installs new versions itself |
+| **Other stores** | Not on Google Play or F-Droid (yet) |
+
+1. On your phone, open the latest release and download `gritmark-<version>.apk`.
+2. Open it and allow your browser to install apps when Android asks.
+3. In Gritmark, go to **Settings → Updates** and tap **Allow Gritmark to install updates** once.
+
+After that, updates install automatically — but never while you're using the app, recording a run or in a workout; you'll see a card on **Today** instead. On Android 12 and newer the first self-update asks you to confirm once; later ones are silent. Each APK is published with a `.sha256` checksum, which the updater verifies before installing.
+
+> [!TIP]
+> Prefer an update manager? [Obtainium](https://github.com/ImranR98/Obtainium) can track
+> `https://github.com/DanteArcese/gritmark` too.
+
+## Your data
+
+- Everything you log lives in a database on your phone. There is no Gritmark server or account.
+- Food searches send only the search text to USDA; barcode lookups send only the barcode to
+  Open Food Facts. Update checks only ask GitHub for the latest release. Your diary, workouts,
+  routes and body data never leave the phone unless you export them or turn on Health Connect.
+- Android cloud backup is switched off for Gritmark on purpose; use **Settings → Backup** to keep
+  your own copy.
+
+## Building from source
+
+Requirements: JDK 17+ and the Android SDK (or just Android Studio), a phone on Android 9+.
+
+```bash
+git clone https://github.com/DanteArcese/gritmark.git && cd gritmark
+echo "USDA_API_KEY=your-free-key" >> local.properties   # https://fdc.nal.usda.gov/api-key-signup
+./gradlew installDebug          # build and install on a USB-connected phone
+./gradlew testDebugUnitTest     # JVM + Robolectric tests, no device needed
+```
+
+Local builds can't self-update (they're signed with your debug key). Kotlin · Jetpack Compose ·
+Material 3 · Hilt · Room · Health Connect · CameraX + ML Kit · osmdroid.
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/PLAN.md](docs/PLAN.md) | Milestones, known limits and setup steps |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Database schema and Health Connect mapping |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, tests and how releases are made |
+| [CHANGELOG.md](CHANGELOG.md) | What changed |
+| [SECURITY.md](SECURITY.md) | Reporting a vulnerability |
+
+## Contributing
+
+Gritmark is a personal project, but bug reports, ideas and pull requests are welcome. Please
+[open an issue](https://github.com/DanteArcese/gritmark/issues/new/choose) first for anything big.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contact
+
+- **Issue tracker:** <https://github.com/DanteArcese/gritmark/issues>
+
+## License
+
+- **App code:** [GNU AGPL v3.0 or later](LICENSE)
+- **Food data:** [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain) and
+  [Open Food Facts](https://world.openfoodfacts.org/) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/))
+- **Maps:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+
+Gritmark is an independent project and isn't affiliated with any other fitness app.

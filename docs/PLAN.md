@@ -72,11 +72,18 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
   tap **Connect** to choose what Gritmark may write/read.
 - On phones with aggressive battery management (Samsung, Xiaomi, OnePlus…), tap **Allow** on
   the "Keep recording reliable" card in the Move tab, and check dontkillmyapp.com for your model.
-- Optional: release signing. `release` is signed with the debug key so `./gradlew installRelease`
-  works for sideloading; set up your own keystore before sharing the APK.
+- Release signing: add the signing secrets to GitHub Actions once (see CONTRIBUTING.md →
+  "How releases work"). Then every push to `main` publishes an APK the app updates itself to.
 - Optional: Open Food Facts asks apps to put a contact in their User-Agent. Edit
   `FoodApi.USER_AGENT` if you want to add one (kept generic so the public repo has no personal
   details).
+
+## 7. Distribution
+- [x] Signed release APK on every push (GitHub Actions → GitHub Releases, with SHA-256).
+- [x] In-app updater: background check every ~3 h, verified download, PackageInstaller install;
+      never during a workout, recording or while the app is open.
+- [x] AGPL-3.0 license, README, contributing/security docs, issue templates, fastlane metadata.
+- [ ] F-Droid / Play Store listing (needs a privacy policy and policy review first).
 
 ## Known limits
 - Food data quality depends on USDA / Open Food Facts; branded items may be incomplete.

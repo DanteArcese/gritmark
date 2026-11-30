@@ -41,6 +41,9 @@ with Claude Code, one milestone at a time.
 - GPS: Fused Location Provider in a foreground service (`foregroundServiceType="location"`)
 - Maps for routes: Mapbox Maps SDK (shared know-how with the owner's NeonNav project) or
   osmdroid if a key-free option is preferred — ask the owner before choosing
+- Releases: `.github/workflows/release.yml` publishes a signed APK to GitHub Releases on every
+  push to `main`; the in-app updater (`core/update/`) installs it. Update checks only call
+  `api.github.com` / GitHub release downloads and send no user data.
 - Units: support both metric and imperial from day one; store SI units internally
   (kg, meters, seconds, grams/mg/µg)
 
@@ -48,6 +51,7 @@ with Claude Code, one milestone at a time.
 - `docs/PLAN.md` — milestones, in build order. Tick items off as you finish them.
 - `docs/DATA_MODEL.md` — entity sketch for Room. Refine it as you implement; keep it current.
 - `app/` — Android project (generated in Milestone 1).
+- `fastlane/metadata/android/` — store listing text and screenshots (used by the README).
 
 ## Working agreements
 - Small, readable files; feature packages (`workout/`, `activity/`, `nutrition/`, `core/`).
