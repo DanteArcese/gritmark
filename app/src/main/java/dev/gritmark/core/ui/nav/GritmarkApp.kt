@@ -1,0 +1,77 @@
+package dev.gritmark.core.ui.nav
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import dev.gritmark.progress.ProgressScreen
+import dev.gritmark.settings.SettingsScreen
+import dev.gritmark.today.TodayScreen
+import kotlin.reflect.KClass
+
+private data class Tab(val route: Any, val cls: KClass<*>, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(TodayRoute, TodayRoute::class, "Today", Icons.Filled.Today),
+    Tab(TrainRoute, TrainRoute::class, "Train", Icons.Filled.FitnessCenter),
+    Tab(MoveRoute, MoveRoute::class, "Move", Icons.AutoMirrored.Filled.DirectionsRun),
+    Tab(EatRoute, EatRoute::class, "Eat", Icons.Filled.Restaurant),
+    Tab(ProgressRoute, ProgressRoute::class, "Progress", Icons.Filled.ShowChart),
+)
+
+@Composable
+fun GritmarkNav() {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val dest = entry?.destination
+    val onTab = tabs.any { t -> dest?.hasRoute(t.cls) == true }
+
+    Scaffold(
+        bottomBar = {
+            if (onTab) NavigationBar {
+                tabs.forEach { t ->
+                    NavigationBarItem(
+                        selected = dest?.hasRoute(t.cls) == true,
+                        onClick = {
+                            nav.navigate(t.route) {
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, startDestination = TodayRoute, modifier = Modifier.padding(padding)) {
+            val openSettings = { nav.navigate(SettingsRoute) }
+            composable<TodayRoute> { TodayScreen(nav, openSettings) }
+            composable<TrainRoute> { PlaceholderTab("Train", "Strength training arrives in Milestone 2.", openSettings) }
+            composable<MoveRoute> { PlaceholderTab("Move", "Run and ride tracking arrives in Milestone 4.", openSettings) }
+            composable<EatRoute> { PlaceholderTab("Eat", "Food tracking arrives in Milestone 3.", openSettings) }
+            composable<ProgressRoute> { ProgressScreen(openSettings) }
+            composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
+        }
+    }
+}

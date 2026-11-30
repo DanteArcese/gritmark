@@ -9,10 +9,10 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [ ] Make sure Health Connect is available on the phone (built into Android 14+; app on older).
 
 ## 1. Skeleton
-- [ ] Kotlin + Compose project in `app/`, package `dev.gritmark`, Material 3, Hilt, Room.
-- [ ] Bottom navigation: **Today**, **Train**, **Move**, **Eat**, **Progress**.
-- [ ] Settings: units (metric/imperial), body weight, theme (system/dark/light).
-- [ ] Empty Room database with migrations set up from day one (`exportSchema = true`).
+- [x] Kotlin + Compose project in `app/`, package `dev.gritmark`, Material 3, Hilt, Room.
+- [x] Bottom navigation: **Today**, **Train**, **Move**, **Eat**, **Progress**.
+- [x] Settings: units (metric/imperial), body weight, theme (system/dark/light).
+- [x] Empty Room database with migrations set up from day one (`exportSchema = true`).
 
 ## 2. Strength training log
 - [ ] Exercise library: seed ~100 common exercises (name, muscle groups, equipment);
