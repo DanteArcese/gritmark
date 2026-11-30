@@ -4,7 +4,17 @@ import android.content.Context
 import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.metadata.Device
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Length
+import dev.gritmark.activity.data.Activity
+import dev.gritmark.activity.data.ActivitySource
+import dev.gritmark.activity.data.TrackPoint
+import dev.gritmark.activity.track.ActivityType
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.units.Energy
@@ -37,6 +47,11 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     val permissions: Set<String> = setOf(
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
         HealthPermission.getWritePermission(NutritionRecord::class),
+        HealthPermission.getWritePermission(DistanceRecord::class),
+        HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE,
+        // Read: import runs/rides recorded by watches and other apps.
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(DistanceRecord::class),
     )
 
     private val _granted = MutableStateFlow<Set<String>>(emptySet())
@@ -146,6 +161,95 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         )
     }
 
+    /** Writes a finished run/ride as an exercise session with its route, plus a distance record. */
+    suspend fun writeActivity(a: Activity, points: List<TrackPoint>) {
+        val end = a.endedAt ?: return
+        if (!can(HealthPermission.getWritePermission(ExerciseSessionRecord::class))) return
+        guarded("write activity") { c ->
+            val zone = ZoneId.systemDefault().rules
+            val start = Instant.ofEpochMilli(a.startedAt)
+            val stop = Instant.ofEpochMilli(maxOf(end, a.startedAt + 1000))
+            val withRoute = can(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE) && points.size >= 2
+            val route = if (withRoute) ExerciseRoute(
+                points.filter { it.timestamp in a.startedAt..end }.map {
+                    ExerciseRoute.Location(
+                        time = Instant.ofEpochMilli(it.timestamp), latitude = it.lat, longitude = it.lon,
+                        horizontalAccuracy = Length.meters(it.accuracyMeters), verticalAccuracy = null,
+                        altitude = it.altitudeMeters?.let(Length::meters),
+                    )
+                }
+            ) else null
+            val records = mutableListOf<androidx.health.connect.client.records.Record>(
+                ExerciseSessionRecord(
+                    startTime = start, startZoneOffset = zone.getOffset(start),
+                    endTime = stop, endZoneOffset = zone.getOffset(stop),
+                    metadata = Metadata.activelyRecorded(PHONE, "activity-${a.id}", end),
+                    exerciseType = exerciseType(a.type),
+                    title = a.title, notes = a.notes.ifBlank { null },
+                    exerciseRoute = route,
+                )
+            )
+            if (a.distanceMeters > 0 && can(HealthPermission.getWritePermission(DistanceRecord::class))) {
+                records += DistanceRecord(
+                    startTime = start, startZoneOffset = zone.getOffset(start),
+                    endTime = stop, endZoneOffset = zone.getOffset(stop),
+                    distance = Length.meters(a.distanceMeters),
+                    metadata = Metadata.activelyRecorded(PHONE, "activity-distance-${a.id}", end),
+                )
+            }
+            c.insertRecords(records)
+        }
+    }
+
+    suspend fun deleteActivity(id: Long) {
+        deleteByClientId(ExerciseSessionRecord::class, "activity-$id")
+        deleteByClientId(DistanceRecord::class, "activity-distance-$id")
+    }
+
+    /** Sessions of supported types written by other apps in the last [days] days. */
+    suspend fun readActivities(days: Long): List<Activity> {
+        if (!can(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) return emptyList()
+        val c = client() ?: return emptyList()
+        return try {
+            val now = Instant.now()
+            val range = TimeRangeFilter.between(now.minus(java.time.Duration.ofDays(days)), now)
+            val sessions = c.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records
+                .filter { it.metadata.dataOrigin.packageName != context.packageName }
+            val canDistance = can(HealthPermission.getReadPermission(DistanceRecord::class))
+            sessions.mapNotNull { s ->
+                val type = activityType(s.exerciseType) ?: return@mapNotNull null
+                val dist = if (canDistance) c.readRecords(
+                    ReadRecordsRequest(DistanceRecord::class, TimeRangeFilter.between(s.startTime, s.endTime), dataOriginFilter = setOf(s.metadata.dataOrigin))
+                ).records.sumOf { it.distance.inMeters } else 0.0
+                val secs = java.time.Duration.between(s.startTime, s.endTime).seconds
+                Activity(
+                    type = type, startedAt = s.startTime.toEpochMilli(), endedAt = s.endTime.toEpochMilli(),
+                    movingSeconds = secs, distanceMeters = dist, avgSpeedMps = if (secs > 0) dist / secs else 0.0,
+                    title = s.title ?: "${type.title} (imported)", notes = s.notes.orEmpty(),
+                    source = ActivitySource.HEALTH_CONNECT, healthConnectId = s.metadata.id,
+                )
+            }
+        } catch (e: Exception) {
+            if (BuildConfig.DEBUG) Log.w("HealthConnect", "read failed: ${e.javaClass.simpleName}")
+            emptyList()
+        }
+    }
+
+    private fun exerciseType(t: ActivityType) = when (t) {
+        ActivityType.RUN -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+        ActivityType.RIDE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+        ActivityType.WALK -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+        ActivityType.HIKE -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
+    }
+
+    private fun activityType(t: Int) = when (t) {
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> ActivityType.RUN
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING, ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> ActivityType.RIDE
+        ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> ActivityType.WALK
+        ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> ActivityType.HIKE
+        else -> null
+    }
+
     suspend fun deleteStrengthWorkout(workoutId: Long) = deleteByClientId(ExerciseSessionRecord::class, "workout-$workoutId")
 
     private suspend fun deleteByClientId(type: kotlin.reflect.KClass<out androidx.health.connect.client.records.Record>, clientId: String) {
@@ -154,6 +258,7 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     }
 
     private companion object {
+        val PHONE = Device(type = Device.TYPE_PHONE)
         val DEFAULT_MEAL_HOUR = mapOf(Meal.BREAKFAST to 8, Meal.LUNCH to 12, Meal.DINNER to 18, Meal.SNACK to 15)
     }
 }

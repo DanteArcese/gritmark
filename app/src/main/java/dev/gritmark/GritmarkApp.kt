@@ -15,5 +15,11 @@ class GritmarkApp : Application() {
         super.onCreate()
         Channels.create(this)
         RestDoneReceiver.restTimerInstance = restTimer
+        // osmdroid: identify ourselves to the OSM tile servers and keep tiles in app storage.
+        org.osmdroid.config.Configuration.getInstance().apply {
+            userAgentValue = "Gritmark/${BuildConfig.VERSION_NAME} (Android)"
+            osmdroidBasePath = java.io.File(filesDir, "osmdroid")
+            osmdroidTileCache = java.io.File(cacheDir, "osmdroid-tiles")
+        }
     }
 }

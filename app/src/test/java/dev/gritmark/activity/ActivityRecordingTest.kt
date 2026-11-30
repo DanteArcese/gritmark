@@ -1,0 +1,114 @@
+package dev.gritmark.activity
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import dev.gritmark.activity.data.ActivityRepository
+import dev.gritmark.activity.record.RecordingController
+import dev.gritmark.activity.record.RecordingStatus
+import dev.gritmark.activity.track.ActivityType
+import dev.gritmark.activity.track.BestEffortDistance
+import dev.gritmark.activity.track.GpsSample
+import dev.gritmark.core.data.GritmarkDatabase
+import dev.gritmark.core.health.HealthConnectManager
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ActivityRecordingTest {
+    private lateinit var ctx: Context
+    private lateinit var db: GritmarkDatabase
+    private lateinit var repo: ActivityRepository
+    private val mPerDegLat = 111_195.08
+
+    @Before fun setUp() {
+        ctx = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).build()
+        repo = ActivityRepository(db, HealthConnectManager(ctx))
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun fix(i: Int, t0: Long, mps: Double, lat0: Double = 45.0) =
+        GpsSample(t0 + i * 1000L, lat0 + i * mps / mPerDegLat, 7.0, 100.0, 5.0, mps)
+
+    /** Feeds fixes and waits until the controller has stored them all. */
+    private fun RecordingController.feed(fixes: List<GpsSample>) = runBlocking {
+        fixes.forEach { onLocation(it) }
+        try {
+            withTimeout(10_000) { while ((stats.value?.route?.count { it != null } ?: 0) < expectedPoints) kotlinx.coroutines.delay(10) }
+        } catch (e: Exception) {
+            throw AssertionError("route=${stats.value?.route?.count { it != null }} stats=${stats.value?.copy(route = emptyList())}", e)
+        }
+    }
+    private var expectedPoints = 0
+
+    @Test fun recordFinishAndBestEfforts() = runBlocking {
+        val rec = RecordingController(ctx, repo)
+        val id = rec.start(ActivityType.RUN, now = 0)
+        // 1.2 km at 4:00/km
+        expectedPoints = 289
+        rec.feed(List(289) { fix(it, 1000, 1000.0 / 240) })
+        val live = rec.stats.value!!
+        assertEquals(1200.0, live.distanceMeters, 15.0)
+        assertEquals(RecordingStatus.RECORDING, live.status)
+
+        val saved = rec.finish()
+        assertEquals(id, saved)
+        assertNull(rec.stats.value)
+        val a = repo.get(id)!!
+        assertNotNull(a.endedAt)
+        assertEquals(1200.0, a.distanceMeters, 5.0)
+        assertEquals(288L, a.movingSeconds)
+        val efforts = repo.efforts(id).associate { it.distanceKey to it.seconds }
+        assertEquals(240.0, efforts.getValue(BestEffortDistance.K1.name), 3.0)
+        assertTrue(BestEffortDistance.MILE.name !in efforts)
+        assertEquals(1, repo.observeBestEfforts().first().count { it.distanceKey == BestEffortDistance.K1.name })
+
+        val gpx = repo.gpx(id)!!
+        assertEquals(289, Regex("<trkpt ").findAll(gpx).count())
+    }
+
+    @Test fun restoreAfterProcessDeath() = runBlocking {
+        val first = RecordingController(ctx, repo)
+        val id = first.start(ActivityType.RIDE, now = 0)
+        expectedPoints = 120
+        first.feed(List(120) { fix(it, 1000, 8.0) })
+        val before = first.stats.value!!.distanceMeters
+
+        // A new controller (as after the process was killed) picks the recording back up, paused.
+        val second = RecordingController(ctx, repo)
+        assertTrue(second.restore())
+        val restored = second.stats.value!!
+        assertEquals(id, restored.activityId)
+        assertEquals(RecordingStatus.PAUSED, restored.status)
+        assertEquals(before, restored.distanceMeters, 25.0) // restore flushes the ~2-fix smoothing lag the live value still holds
+
+        second.resume().join()
+        expectedPoints = 120 + 60
+        second.feed(List(60) { fix(it, 200_000, 8.0, lat0 = 45.0 + 2000 / mPerDegLat) })
+        assertEquals(1, db.activityDao().points(id).maxOf { it.segment })
+        second.finish()
+        val a = repo.get(id)!!
+        assertEquals(119 * 8.0 + 59 * 8.0, a.distanceMeters, 10.0) // the gap between segments isn't counted
+    }
+
+    @Test fun tooShortIsDeleted() = runBlocking {
+        val rec = RecordingController(ctx, repo)
+        val id = rec.start(ActivityType.WALK, now = 0)
+        assertNull(rec.finish())
+        assertNull(repo.get(id))
+        assertNull(repo.observeFinished().firstOrNull()?.firstOrNull())
+    }
+}

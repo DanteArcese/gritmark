@@ -9,6 +9,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 1 | body_weight |
 | 2 | exercises, routines, routine_exercises, workouts, workout_exercises, workout_sets |
 | 3 | foods, food_nutrients, serving_sizes, recipes, recipe_ingredients, diary_entries, saved_meals, saved_meal_items, nutrient_targets |
+| 4 | activities, track_points, best_efforts |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight default, nutrient targets,
@@ -33,12 +34,19 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   records use `clientRecordId = "workout-<id>"` so re-writes update instead of duplicating.
 
 ## Activities (run / bike)
-- **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt, movingSeconds,
-  distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes,
-  healthConnectId?
-- **TrackPoint**: id, activityId, timestamp, lat, lon, altitudeMeters?, accuracyMeters,
-  speedMps?, isPaused
-- **Split**: activityId, index, distanceMeters, durationSeconds (or compute on the fly)
+- **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt? (null = recording now),
+  movingSeconds, distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes,
+  source (GRITMARK, HEALTH_CONNECT), healthConnectId? (unique; set for imported sessions)
+- **TrackPoint**: id, activityId, timestamp, lat, lon, altitudeMeters?, accuracyMeters, speedMps?,
+  segment (increments on each resume; no distance is counted between segments). Every accepted
+  fix is written immediately, so a recording survives the app being killed.
+- **BestEffort**: activityId, distanceKey (`K1`, `MILE`, `K5`, `K10`, `HALF`, `K20`, `K40`),
+  seconds — fastest moving time over that distance inside the activity, computed on save.
+- Splits are computed on the fly from the stored track (`activity/track/Splits.kt`).
+- Stats come from `TrackAccumulator`, which replays the stored points: accuracy filter (≤ 25 m),
+  teleport rejection (faster than the activity's max speed), 5-fix position smoothing, movement
+  counted only beyond max(3 m, accuracy), auto-pause after 10 s below walking pace, and
+  elevation gain with smoothing and a 3 m hysteresis.
 
 ## Nutrition
 Nutrients are a code catalog (`nutrition/data/Nutrients.kt`), not a table: each has a stable
@@ -65,6 +73,6 @@ Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 | Gritmark                 | Health Connect record            |
 |--------------------------|----------------------------------|
 | Workout                  | ExerciseSessionRecord (strength) |
-| Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord |
+| Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord (`activity-<id>`); sessions from other apps are imported as Activities without a route |
 | DiaryEntry (per meal)    | NutritionRecord, one per meal per day (`nutrition-<date>-<MEAL>`) |
 | BodyWeightEntry          | WeightRecord                     |

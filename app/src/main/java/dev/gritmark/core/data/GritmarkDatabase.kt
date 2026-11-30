@@ -4,6 +4,10 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import dev.gritmark.activity.data.Activity
+import dev.gritmark.activity.data.ActivityDao
+import dev.gritmark.activity.data.BestEffort
+import dev.gritmark.activity.data.TrackPoint
 import dev.gritmark.core.body.BodyWeightDao
 import dev.gritmark.core.body.BodyWeightEntry
 import dev.gritmark.nutrition.data.DiaryEntry
@@ -39,12 +43,15 @@ import dev.gritmark.workout.data.WorkoutSet
         // Nutrition (v3)
         Food::class, FoodNutrient::class, ServingSize::class, Recipe::class, RecipeIngredient::class,
         DiaryEntry::class, SavedMeal::class, SavedMealItem::class, NutrientTarget::class,
+        // Activities (v4)
+        Activity::class, TrackPoint::class, BestEffort::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)
@@ -54,4 +61,5 @@ abstract class GritmarkDatabase : RoomDatabase() {
     abstract fun routineDao(): RoutineDao
     abstract fun workoutDao(): WorkoutDao
     abstract fun nutritionDao(): NutritionDao
+    abstract fun activityDao(): ActivityDao
 }

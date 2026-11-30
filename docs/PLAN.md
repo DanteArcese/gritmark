@@ -38,17 +38,17 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [x] Write nutrition records to Health Connect.
 
 ## 4. Run / bike GPS tracking
-- [ ] Activity types: run, ride, walk, hike.
-- [ ] Recording foreground service: start/pause/resume/stop, survives screen-off; handle
+- [x] Activity types: run, ride, walk, hike.
+- [x] Recording foreground service: start/pause/resume/stop, survives screen-off; handle
       battery-optimization prompts and permission flows (fine + background location,
       notification permission).
-- [ ] Live stats: time, distance, current/average pace or speed, elevation gain.
-- [ ] GPS filtering/smoothing (accuracy threshold, outlier rejection), auto-pause.
-- [ ] Splits per km/mile; activity summary with route map.
-- [ ] History, totals by week/month, personal bests (fastest 1k/1mi/5k/10k, longest ride).
-- [ ] Write ExerciseSession + ExerciseRoute to Health Connect; optionally read activities
+- [x] Live stats: time, distance, current/average pace or speed, elevation gain.
+- [x] GPS filtering/smoothing (accuracy threshold, outlier rejection), auto-pause.
+- [x] Splits per km/mile; activity summary with route map.
+- [x] History, totals by week/month, personal bests (fastest 1k/1mi/5k/10k, longest ride).
+- [x] Write ExerciseSession + ExerciseRoute to Health Connect; optionally read activities
       recorded by watches.
-- [ ] Export GPX.
+- [x] Export GPX.
 
 ## 5. Today & Progress
 - [ ] Today screen: calories in vs. estimated burn, macros, today's workout/activity.

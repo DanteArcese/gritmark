@@ -1,0 +1,11 @@
+package dev.gritmark.activity.ui
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+
+fun NavGraphBuilder.activityGraph(nav: NavController) {
+    composable<RecordingRoute> { RecordingScreen(nav) }
+    composable<ActivityDetailRoute> { ActivityDetailScreen(nav) }
+    composable<PersonalBestsRoute> { PersonalBestsScreen(nav) }
+}

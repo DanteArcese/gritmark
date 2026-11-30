@@ -19,6 +19,8 @@ healthConnect = "1.1.0"
 okhttp = "5.5.1"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
+playLocation = "21.4.0"
+osmdroid = "6.1.20"
 robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 androidxTestJunit = "1.3.0"
@@ -51,6 +53,8 @@ camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cam
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
+osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
