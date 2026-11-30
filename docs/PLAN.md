@@ -15,16 +15,16 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [x] Empty Room database with migrations set up from day one (`exportSchema = true`).
 
 ## 2. Strength training log
-- [ ] Exercise library: seed ~100 common exercises (name, muscle groups, equipment);
+- [x] Exercise library: seed ~100 common exercises (name, muscle groups, equipment);
       add/edit custom exercises.
-- [ ] Routines/templates: create a routine, reorder exercises, target sets × reps.
-- [ ] Live workout screen: start from routine or empty, log sets (weight, reps, RPE optional),
+- [x] Routines/templates: create a routine, reorder exercises, target sets × reps.
+- [x] Live workout screen: start from routine or empty, log sets (weight, reps, RPE optional),
       "same as last time" prefill, warm-up flag, notes.
-- [ ] Rest timer with notification + vibration; keeps running with screen off.
-- [ ] History list and workout detail.
-- [ ] Personal records (heaviest weight, best estimated 1RM, most reps at a weight, volume).
-- [ ] Charts per exercise (estimated 1RM and volume over time).
-- [ ] Write finished workouts to Health Connect (ExerciseSession).
+- [x] Rest timer with notification + vibration; keeps running with screen off.
+- [x] History list and workout detail.
+- [x] Personal records (heaviest weight, best estimated 1RM, most reps at a weight, volume).
+- [x] Charts per exercise (estimated 1RM and volume over time).
+- [x] Write finished workouts to Health Connect (ExerciseSession).
 
 ## 3. Food & nutrient tracking
 - [ ] Daily diary by meal (breakfast, lunch, dinner, snacks) with date switcher.

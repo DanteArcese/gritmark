@@ -1,0 +1,15 @@
+package dev.gritmark.workout.ui
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+
+fun NavGraphBuilder.workoutGraph(nav: NavController) {
+    composable<ExerciseLibraryRoute> { ExerciseLibraryScreen(nav) }
+    composable<ExerciseEditRoute> { ExerciseEditScreen(nav) }
+    composable<ExerciseDetailRoute> { ExerciseDetailScreen(nav) }
+    composable<RoutineEditRoute> { RoutineEditScreen(nav) }
+    composable<LiveWorkoutRoute> { LiveWorkoutScreen(nav) }
+    composable<WorkoutHistoryRoute> { WorkoutHistoryScreen(nav) }
+    composable<WorkoutDetailRoute> { WorkoutDetailScreen(nav) }
+}

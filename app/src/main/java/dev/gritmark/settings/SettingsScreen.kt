@@ -25,6 +25,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.core.health.HealthConnectManager
+import dev.gritmark.core.health.HealthConnectStatus
 import dev.gritmark.core.settings.SettingsRepository
 import dev.gritmark.core.settings.ThemeMode
 import dev.gritmark.core.settings.UserSettings
@@ -39,7 +41,12 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repo: SettingsRepository) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val repo: SettingsRepository,
+    val health: HealthConnectManager,
+) : ViewModel() {
+    val healthGranted = health.granted
+    fun refreshHealth() = viewModelScope.launch { health.refreshGranted() }
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     fun setUnits(v: UnitSystem) = viewModelScope.launch { repo.setUnitSystem(v) }
     fun setTheme(v: ThemeMode) = viewModelScope.launch { repo.setThemeMode(v) }
@@ -65,6 +72,16 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
                 supportingContent = { Text("Used for calorie burn estimates") },
                 trailingContent = { Text(Format.weight(s.bodyWeightKg, s.unitSystem)) },
                 modifier = Modifier.clickable { editWeight = true },
+            )
+
+            SettingHeader("Health Connect")
+            HealthConnectSection(vm)
+
+            SettingHeader("Privacy")
+            Text(
+                "All your data stays on this phone. Food searches send only the search text or barcode.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }
@@ -96,4 +113,33 @@ fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (
             FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) })
         }
     }
+}
+
+@Composable
+private fun HealthConnectSection(vm: SettingsViewModel) {
+    val granted by vm.healthGranted.collectAsStateWithLifecycle()
+    val status = remember { vm.health.status() }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { vm.refreshHealth() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshHealth() }
+    val have = vm.health.permissions.count { it in granted }
+    val total = vm.health.permissions.size
+    ListItem(
+        headlineContent = { Text("Sync with Health Connect") },
+        supportingContent = {
+            Text(
+                when (status) {
+                    HealthConnectStatus.AVAILABLE -> "$have of $total permissions granted. Gritmark writes workouts, activities, nutrition and weight."
+                    HealthConnectStatus.NEEDS_UPDATE -> "Update the Health Connect app to enable sync."
+                    HealthConnectStatus.UNAVAILABLE -> "Health Connect isn't available on this phone."
+                }
+            )
+        },
+        trailingContent = {
+            if (status == HealthConnectStatus.AVAILABLE && have < total) {
+                androidx.compose.material3.TextButton(onClick = { launcher.launch(vm.health.permissions) }) { Text("Connect") }
+            }
+        },
+    )
 }

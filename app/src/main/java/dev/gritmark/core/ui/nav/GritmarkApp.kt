@@ -25,6 +25,8 @@ import androidx.navigation.compose.rememberNavController
 import dev.gritmark.progress.ProgressScreen
 import dev.gritmark.settings.SettingsScreen
 import dev.gritmark.today.TodayScreen
+import dev.gritmark.workout.ui.TrainScreen
+import dev.gritmark.workout.ui.workoutGraph
 import kotlin.reflect.KClass
 
 private data class Tab(val route: Any, val cls: KClass<*>, val label: String, val icon: ImageVector)
@@ -67,11 +69,12 @@ fun GritmarkNav() {
         NavHost(nav, startDestination = TodayRoute, modifier = Modifier.padding(padding)) {
             val openSettings = { nav.navigate(SettingsRoute) }
             composable<TodayRoute> { TodayScreen(nav, openSettings) }
-            composable<TrainRoute> { PlaceholderTab("Train", "Strength training arrives in Milestone 2.", openSettings) }
+            composable<TrainRoute> { TrainScreen(nav, openSettings) }
             composable<MoveRoute> { PlaceholderTab("Move", "Run and ride tracking arrives in Milestone 4.", openSettings) }
             composable<EatRoute> { PlaceholderTab("Eat", "Food tracking arrives in Milestone 3.", openSettings) }
             composable<ProgressRoute> { ProgressScreen(openSettings) }
             composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
+            workoutGraph(nav)
         }
     }
 }

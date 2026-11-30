@@ -1,8 +1,13 @@
-# Data model (sketch)
+# Data model
 
 Room entities. All quantities stored in SI units; convert at the UI layer.
 Timestamps are `Instant` (epoch millis, UTC) plus the zone ID where the day boundary matters.
-This is a starting point — refine it during implementation and keep this file in sync.
+Kept in sync with the Room entities. Schema JSON for each version is in `app/schemas/`.
+
+| DB version | Added |
+|---|---|
+| 1 | body_weight |
+| 2 | exercises, routines, routine_exercises, workouts, workout_exercises, workout_sets |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight default, nutrient targets,
@@ -14,11 +19,17 @@ This is a starting point — refine it during implementation and keep this file 
 - **Routine**: id, name, notes, sortOrder
 - **RoutineExercise**: id, routineId, exerciseId, sortOrder, targetSets, targetRepsMin,
   targetRepsMax, restSeconds
-- **Workout**: id, startedAt, endedAt, routineId?, name, notes
-- **WorkoutExercise**: id, workoutId, exerciseId, sortOrder, notes
+- **Workout**: id, startedAt, endedAt?, routineId?, name, notes. `endedAt == null` marks the one
+  workout in progress; edits during a workout go straight to the database so nothing is lost if
+  the app is killed.
+- **WorkoutExercise**: id, workoutId, exerciseId, sortOrder, notes, restSeconds (copied from the
+  routine so the rest timer can be tuned per workout)
 - **WorkoutSet**: id, workoutExerciseId, setIndex, weightKg, reps, rpe?, isWarmup,
-  completedAt
+  completedAt? (null = not ticked; unticked sets are dropped when the workout is finished)
 - Derived (queries, not tables): estimated 1RM (Epley), PRs, volume per workout/week.
+  See `workout/data/StrengthMath.kt`.
+- Exercises are seeded from `SeedExercises.kt` on first use (~107 entries). Health Connect
+  records use `clientRecordId = "workout-<id>"` so re-writes update instead of duplicating.
 
 ## Activities (run / bike)
 - **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt, movingSeconds,
