@@ -62,6 +62,25 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [ ] Heart rate via Bluetooth chest strap or Health Connect.
 - [ ] Import from other apps (CSV from Strong/Liftoff exports, GPX/FIT files).
 
+## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
+Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.
+- **Constraint:** the Claude app reaches custom connectors (remote MCP) from Anthropic's cloud, so
+  the server needs a public HTTPS URL; a phone can't host one reliably. Local storage itself is
+  not the problem.
+- **Chosen design if revived:** a stateless relay the owner owns (Cloudflare Worker, free tier,
+  deployed by GitHub Actions). Claude → relay (OAuth, paired with a one-time code shown in the
+  app) → Gritmark over an outbound connection held by a foreground service while "Claude access"
+  is on. The relay stores nothing; data stays in Room on the phone. Offline phone = "not
+  reachable".
+- **Permissions:** read everything + log (food, sets, workouts, weigh-ins, start/stop recording).
+  No bulk deletes, restore or settings changes from Claude. In-app switch and activity log.
+- **Tools map to existing repository functions** (`WorkoutRepository`, `NutritionRepository`,
+  `ActivityRepository`, `BodyRepository`), so UI and Claude share one code path.
+- **Before building:** amend CLAUDE.md's "no backend" and health-data rules (data Claude reads
+  goes to Anthropic and passes through the relay), make the feature opt-in, off by default.
+- Alternative considered: full cloud copy + two-way sync (works with the phone off) — larger,
+  stores health data in the cloud; would be part of milestone 6's optional cloud sync.
+
 ## Owner to-do (by hand)
 - Milestone 0 steps above (Android Studio, USB debugging, Health Connect).
 - `local.properties` in the repo root: `sdk.dir=…` (Android Studio writes it) and
