@@ -80,6 +80,8 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/gritmark-${VERSION}.apk"
           (cd out && sha256sum "gritmark-${VERSION}.apk" > "gritmark-${VERSION}.apk.sha256")
+          # R8 mapping: lets crash reports from this exact build be de-obfuscated (retrace).
+          cp app/build/outputs/mapping/release/mapping.txt "out/gritmark-${VERSION}-mapping.txt"
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release

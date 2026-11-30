@@ -8,7 +8,10 @@ Gritmark is released continuously: every push to `main` becomes a GitHub Release
   Gritmark. Format and an AI prompt in `docs/ROUTINE_FORMAT.md`.
 - Plan routes before you go (tap the map, loop, out-and-back, estimated time) or import GPX;
   follow the route while recording with distance to go.
-- Fixed: barcode scanner crashing when it read a code or when leaving the screen.
+- Fixed: barcode scanner crashing in release builds (issue #1). R8's full-mode shrinking had
+  stripped parts of ML Kit it only reaches by reflection; ML Kit is now kept intact. If the
+  scanner still can't start you get a message, and you can always type the barcode number.
+- Each release now includes its R8 mapping file so crash reports can be decoded exactly.
 - Clearer errors when food search can't reach USDA.
 - Send feedback from Settings → a pre-filled GitHub issue; crash reports offered on Today.
 - Fixed: Settings → Updates → Check now always said "Couldn't reach GitHub" (the request ran on

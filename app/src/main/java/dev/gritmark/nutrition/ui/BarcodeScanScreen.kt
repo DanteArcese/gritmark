@@ -111,7 +111,18 @@ fun BarcodeScanScreen(nav: NavController, vm: BarcodeScanViewModel = hiltViewMod
             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), tonalElevation = 3.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (val s = state) {
-                        ScanState.Scanning -> Text("Point the camera at a barcode")
+                        ScanState.Scanning -> {
+                            Text("Point the camera at a barcode")
+                            var typed by remember { mutableStateOf("") }
+                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.OutlinedTextField(
+                                    typed, { typed = it.filter(Char::isDigit).take(14) },
+                                    label = { Text("Or type the number") }, singleLine = true, modifier = Modifier.weight(1f),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                                )
+                                Button(enabled = typed.length >= 8, onClick = { vm.onBarcode(typed) }) { Text("Look up") }
+                            }
+                        }
                         is ScanState.Looking -> Row { CircularProgressIndicator(Modifier.padding(end = 12.dp)); Text("Looking up ${s.code}…") }
                         is ScanState.Found -> Text("Found it")
                         is ScanState.NotFound -> {
@@ -145,12 +156,15 @@ private fun CameraPreview(active: Boolean, onCode: (String) -> Unit, onError: (S
     val codeCallback by androidx.compose.runtime.rememberUpdatedState(onCode)
     val executor = remember { Executors.newSingleThreadExecutor() }
     val scanner = remember {
-        BarcodeScanning.getClient(
-            BarcodeScannerOptions.Builder().setBarcodeFormats(
-                Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
-            ).build()
-        )
+        runCatching {
+            BarcodeScanning.getClient(
+                BarcodeScannerOptions.Builder().setBarcodeFormats(
+                    Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
+                ).build()
+            )
+        }.getOrNull()
     }
+    if (scanner == null) { LaunchedEffect(Unit) { onError("the barcode reader couldn't start") }; return }
     val analysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build() }
     val preview = remember { Preview.Builder().build() }
     val closed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
