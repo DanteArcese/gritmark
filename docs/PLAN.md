@@ -57,13 +57,36 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [x] Streaks and simple goals.
 
 ## 6. Later / optional
-- [ ] Backup/restore to a file (and optionally Google Drive).
+- [x] Backup/restore to a file (Settings → Backup; pick Google Drive in the file picker to store it there).
 - [ ] Wear OS companion for logging sets and recording runs.
 - [ ] Heart rate via Bluetooth chest strap or Health Connect.
 - [ ] Import from other apps (CSV from Strong/Liftoff exports, GPX/FIT files).
+
+## Owner to-do (by hand)
+- Milestone 0 steps above (Android Studio, USB debugging, Health Connect).
+- `local.properties` in the repo root: `sdk.dir=…` (Android Studio writes it) and
+  `USDA_API_KEY=your-key`. Without a key, food search falls back to USDA's shared `DEMO_KEY`,
+  which allows only a few searches per hour.
+- First run on the phone: allow notifications (rest timer, recording), location ("While using
+  the app" + precise) when starting a run, and camera for barcodes. In Settings → Health Connect,
+  tap **Connect** to choose what Gritmark may write/read.
+- On phones with aggressive battery management (Samsung, Xiaomi, OnePlus…), tap **Allow** on
+  the "Keep recording reliable" card in the Move tab, and check dontkillmyapp.com for your model.
+- Optional: release signing. `release` is signed with the debug key so `./gradlew installRelease`
+  works for sideloading; set up your own keystore before sharing the APK.
+- Optional: Open Food Facts asks apps to put a contact in their User-Agent. Edit
+  `FoodApi.USER_AGENT` if you want to add one (kept generic so the public repo has no personal
+  details).
 
 ## Known limits
 - Food data quality depends on USDA / Open Food Facts; branded items may be incomplete.
 - Background GPS reliability varies by phone maker's battery management.
 - Not intended for Play Store at first; publishing would need a privacy policy and Google's
-  Health Connect permission review.
+  Health Connect permission review (and Play's policies on exact alarms, battery-optimisation
+  exemption and foreground-service location).
+- Energy burn is a body-weight-only estimate (no height/age/sex/heart rate).
+- Imported Health Connect sessions have no route (route reads need a per-session consent flow).
+- The barcode model is bundled (offline, works without Play Services) and makes the APK ~27 MB;
+  switching to `play-services-mlkit-barcode-scanning` would shrink it to a few MB.
+- Robolectric can't idle with a text field inside a dialog, so dialog flows (quick add, naming)
+  are covered by repository tests rather than UI tests.

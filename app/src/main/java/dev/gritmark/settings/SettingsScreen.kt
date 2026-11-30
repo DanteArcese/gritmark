@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.gritmark.core.backup.BackupManager
 import dev.gritmark.core.body.BodyRepository
 import dev.gritmark.core.health.HealthConnectManager
 import dev.gritmark.core.health.HealthConnectStatus
@@ -45,8 +46,21 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val repo: SettingsRepository,
     private val body: BodyRepository,
+    private val backups: BackupManager,
     val health: HealthConnectManager,
 ) : ViewModel() {
+    val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    fun backup(out: java.io.OutputStream?) = viewModelScope.launch {
+        backupMessage.value = runCatching { out?.use { backups.backup(it) } ?: error("Couldn't open the file") }
+            .fold({ "Backup saved." }, { "Backup failed: ${it.message}" })
+    }
+
+    fun restore(input: java.io.InputStream?, restart: () -> Unit) = viewModelScope.launch {
+        runCatching { input?.use { backups.restore(it) } ?: error("Couldn't open the file") }
+            .onSuccess { restart() }
+            .onFailure { backupMessage.value = "Restore failed: ${it.message}" }
+    }
     val healthGranted = health.granted
     fun refreshHealth() = viewModelScope.launch { health.refreshGranted() }
     val settings = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
@@ -95,6 +109,9 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
 
             SettingHeader("Health Connect")
             HealthConnectSection(vm)
+
+            SettingHeader("Backup")
+            BackupSection(vm)
 
             SettingHeader("Privacy")
             Text(
@@ -168,4 +185,48 @@ private fun HealthConnectSection(vm: SettingsViewModel) {
             }
         },
     )
+}
+
+@Composable
+private fun BackupSection(vm: SettingsViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val message by vm.backupMessage.collectAsStateWithLifecycle()
+    var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    val create = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> if (uri != null) vm.backup(context.contentResolver.openOutputStream(uri)) }
+    val open = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> confirmRestore = uri }
+
+    ListItem(
+        headlineContent = { Text("Back up to a file") },
+        supportingContent = { Text("Everything you've logged, in one .zip. It isn't encrypted, so store it somewhere private.") },
+        modifier = Modifier.clickable { create.launch("gritmark-backup-${java.time.LocalDate.now()}.zip") },
+    )
+    ListItem(
+        headlineContent = { Text("Restore from a file") },
+        supportingContent = { Text("Replaces all data on this phone with the backup.") },
+        modifier = Modifier.clickable { open.launch(arrayOf("application/zip", "application/octet-stream")) },
+    )
+    message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
+    confirmRestore?.let { uri ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmRestore = null },
+            title = { Text("Replace all data?") },
+            text = { Text("Everything currently on this phone will be replaced by the backup. Gritmark will restart.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmRestore = null
+                    vm.restore(context.contentResolver.openInputStream(uri)) {
+                        val restart = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        context.startActivity(restart)
+                        Runtime.getRuntime().exit(0) // fresh process so Room and DataStore reopen the restored files
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
+        )
+    }
 }

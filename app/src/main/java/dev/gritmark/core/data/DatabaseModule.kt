@@ -15,7 +15,7 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): GritmarkDatabase =
-        Room.databaseBuilder(context, GritmarkDatabase::class.java, "gritmark.db")
+        Room.databaseBuilder(context, GritmarkDatabase::class.java, dev.gritmark.core.backup.BackupManager.DB_NAME)
             .addMigrations(*Migrations.ALL)
             .build()
 
