@@ -27,15 +27,15 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 - [x] Write finished workouts to Health Connect (ExerciseSession).
 
 ## 3. Food & nutrient tracking
-- [ ] Daily diary by meal (breakfast, lunch, dinner, snacks) with date switcher.
-- [ ] Food search via USDA FoodData Central; cache results and nutrients locally.
-- [ ] Barcode scanning (CameraX + ML Kit) → Open Food Facts lookup → fall back to manual entry.
-- [ ] Serving sizes and unit conversion; quick-add calories/macros.
-- [ ] Recent foods, favorites, saved meals, copy yesterday's meal.
-- [ ] Custom foods and recipes (ingredients → per-serving nutrients).
-- [ ] Targets: calories, protein/carbs/fat, fiber, and key micronutrients with progress bars.
-- [ ] Nutrient detail view for a day (all tracked micronutrients vs targets).
-- [ ] Write nutrition records to Health Connect.
+- [x] Daily diary by meal (breakfast, lunch, dinner, snacks) with date switcher.
+- [x] Food search via USDA FoodData Central; cache results and nutrients locally.
+- [x] Barcode scanning (CameraX + ML Kit) → Open Food Facts lookup → fall back to manual entry.
+- [x] Serving sizes and unit conversion; quick-add calories/macros.
+- [x] Recent foods, favorites, saved meals, copy yesterday's meal.
+- [x] Custom foods and recipes (ingredients → per-serving nutrients).
+- [x] Targets: calories, protein/carbs/fat, fiber, and key micronutrients with progress bars.
+- [x] Nutrient detail view for a day (all tracked micronutrients vs targets).
+- [x] Write nutrition records to Health Connect.
 
 ## 4. Run / bike GPS tracking
 - [ ] Activity types: run, ride, walk, hike.

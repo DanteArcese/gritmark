@@ -16,6 +16,10 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dev.gritmark.MainActivity
 import org.junit.Before
+import dev.gritmark.core.settings.SettingsRepository
+import dev.gritmark.core.units.UnitSystem
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +34,13 @@ class WorkoutFlowTest {
     @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    @Before fun init() = hilt.inject()
+    @Inject lateinit var settings: SettingsRepository
+
+    @Before fun init() {
+        hilt.inject()
+        // DataStore files outlive a single test; start every UI test from metric defaults.
+        runBlocking { settings.setUnitSystem(UnitSystem.METRIC) }
+    }
 
     private fun waitFor(text: String) = try {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }

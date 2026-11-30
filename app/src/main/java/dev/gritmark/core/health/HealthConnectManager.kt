@@ -5,6 +5,14 @@ import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.MealType
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Mass
+import dev.gritmark.nutrition.data.Meal
+import dev.gritmark.nutrition.data.MealTotals
+import dev.gritmark.nutrition.data.Nutrients
+import java.time.LocalDate
 import androidx.health.connect.client.records.metadata.Metadata
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.gritmark.BuildConfig
@@ -28,6 +36,7 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
 
     val permissions: Set<String> = setOf(
         HealthPermission.getWritePermission(ExerciseSessionRecord::class),
+        HealthPermission.getWritePermission(NutritionRecord::class),
     )
 
     private val _granted = MutableStateFlow<Set<String>>(emptySet())
@@ -87,10 +96,64 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         }
     }
 
+    /** One NutritionRecord per meal per day; empty meals are deleted. */
+    suspend fun writeNutritionDay(date: LocalDate, meals: Map<Meal, MealTotals>) {
+        if (!can(HealthPermission.getWritePermission(NutritionRecord::class))) return
+        guarded("write nutrition") { c ->
+            val zone = ZoneId.systemDefault()
+            val version = System.currentTimeMillis()
+            val toWrite = mutableListOf<NutritionRecord>()
+            val toDelete = mutableListOf<String>()
+            meals.forEach { (meal, m) ->
+                val clientId = "nutrition-$date-${meal.name}"
+                if (m.totals.isEmpty() || m.firstLoggedAt == null) { toDelete += clientId; return@forEach }
+                val logged = Instant.ofEpochMilli(m.firstLoggedAt)
+                val start = if (logged.atZone(zone).toLocalDate() == date) logged
+                    else date.atTime(DEFAULT_MEAL_HOUR.getValue(meal), 0).atZone(zone).toInstant()
+                val end = start.plusSeconds(60)
+                toWrite += nutritionRecord(m.totals, meal, start, end, zone, Metadata.manualEntry(clientId, version))
+            }
+            if (toWrite.isNotEmpty()) c.insertRecords(toWrite)
+            if (toDelete.isNotEmpty()) c.deleteRecords(NutritionRecord::class, emptyList(), toDelete)
+        }
+    }
+
+    private fun nutritionRecord(t: Map<String, Double>, meal: Meal, start: Instant, end: Instant, zone: ZoneId, metadata: Metadata): NutritionRecord {
+        fun g(k: String) = t[k]?.takeIf { it > 0 }?.let { Mass.grams(it) }
+        fun mg(k: String) = t[k]?.takeIf { it > 0 }?.let { Mass.milligrams(it) }
+        fun ug(k: String) = t[k]?.takeIf { it > 0 }?.let { Mass.micrograms(it) }
+        return NutritionRecord(
+            startTime = start, startZoneOffset = zone.rules.getOffset(start),
+            endTime = end, endZoneOffset = zone.rules.getOffset(end),
+            metadata = metadata,
+            energy = t[Nutrients.ENERGY]?.takeIf { it > 0 }?.let { Energy.kilocalories(it) },
+            protein = g(Nutrients.PROTEIN), totalCarbohydrate = g(Nutrients.CARBS), totalFat = g(Nutrients.FAT),
+            dietaryFiber = g(Nutrients.FIBER), sugar = g(Nutrients.SUGARS),
+            saturatedFat = g("sat_fat"), transFat = g("trans_fat"), monounsaturatedFat = g("mono_fat"), polyunsaturatedFat = g("poly_fat"),
+            cholesterol = mg("cholesterol"), sodium = mg(Nutrients.SODIUM), potassium = mg("potassium"), calcium = mg("calcium"),
+            iron = mg("iron"), magnesium = mg("magnesium"), phosphorus = mg("phosphorus"), zinc = mg("zinc"), copper = mg("copper"),
+            manganese = mg("manganese"), selenium = ug("selenium"),
+            vitaminA = ug("vit_a"), vitaminC = mg("vit_c"), vitaminD = ug("vit_d"), vitaminE = mg("vit_e"), vitaminK = ug("vit_k"),
+            thiamin = mg("thiamin"), riboflavin = mg("riboflavin"), niacin = mg("niacin"), pantothenicAcid = mg("pantothenic"),
+            vitaminB6 = mg("vit_b6"), folate = ug("folate"), vitaminB12 = ug("vit_b12"), caffeine = mg("caffeine"),
+            name = meal.title,
+            mealType = when (meal) {
+                Meal.BREAKFAST -> MealType.MEAL_TYPE_BREAKFAST
+                Meal.LUNCH -> MealType.MEAL_TYPE_LUNCH
+                Meal.DINNER -> MealType.MEAL_TYPE_DINNER
+                Meal.SNACK -> MealType.MEAL_TYPE_SNACK
+            },
+        )
+    }
+
     suspend fun deleteStrengthWorkout(workoutId: Long) = deleteByClientId(ExerciseSessionRecord::class, "workout-$workoutId")
 
     private suspend fun deleteByClientId(type: kotlin.reflect.KClass<out androidx.health.connect.client.records.Record>, clientId: String) {
         if (!can(HealthPermission.getWritePermission(type))) return
         guarded("delete") { c -> c.deleteRecords(type, emptyList(), listOf(clientId)) }
+    }
+
+    private companion object {
+        val DEFAULT_MEAL_HOUR = mapOf(Meal.BREAKFAST to 8, Meal.LUNCH to 12, Meal.DINNER to 18, Meal.SNACK to 15)
     }
 }

@@ -8,6 +8,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 |---|---|
 | 1 | body_weight |
 | 2 | exercises, routines, routine_exercises, workouts, workout_exercises, workout_sets |
+| 3 | foods, food_nutrients, serving_sizes, recipes, recipe_ingredients, diary_entries, saved_meals, saved_meal_items, nutrient_targets |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight default, nutrient targets,
@@ -40,23 +41,30 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 - **Split**: activityId, index, distanceMeters, durationSeconds (or compute on the fly)
 
 ## Nutrition
-- **Food**: id, source (USDA, OFF, CUSTOM, RECIPE), sourceId?, barcode?, name, brand?,
-  defaultServingGrams, lastUsedAt, isFavorite
-- **FoodNutrient**: foodId, nutrientId, amountPer100g
-- **Nutrient**: id, key (e.g. `protein`, `vitamin_c`), name, unit (g, mg, µg, kcal),
-  usdaNumber?
-- **ServingSize**: id, foodId, label ("1 cup", "1 slice"), grams
-- **Recipe**: foodId (the recipe is also a Food), servings
-- **RecipeIngredient**: recipeFoodId, ingredientFoodId, grams
+Nutrients are a code catalog (`nutrition/data/Nutrients.kt`), not a table: each has a stable
+key (`protein`, `vit_c`, …), unit (kcal, g, mg, µg), the USDA nutrient numbers and Open Food
+Facts key it maps from, and the FDA Daily Value used as the default target.
+
+- **Food**: id, source (USDA, OFF, CUSTOM, RECIPE, QUICK), sourceId (unique with source), barcode?,
+  name, brand?, defaultServingGrams, defaultServingLabel?, lastUsedAt?, isFavorite, archived.
+  QUICK foods back "quick add" entries and are hidden from search.
+- **FoodNutrient**: foodId, nutrientKey, amountPer100g (in the nutrient's unit)
+- **ServingSize**: id, foodId, label ("1 cup, sliced"), grams
+- **Recipe**: foodId (the recipe is also a Food), servings. Its FoodNutrients are recomputed from
+  the ingredients after every edit (total ÷ total grams × 100).
+- **RecipeIngredient**: id, recipeFoodId, ingredientFoodId, grams
 - **DiaryEntry**: id, date (local), meal (BREAKFAST, LUNCH, DINNER, SNACK), foodId, grams,
-  loggedAt
-- **SavedMeal** / **SavedMealItem**: name; foodId + grams per item
-- **NutrientTarget**: nutrientId, minAmount?, maxAmount?
+  servingLabel?, servingQty? (display only; grams are the truth), loggedAt
+- **SavedMeal** / **SavedMealItem**: name; foodId + grams (+ serving label/qty) per item
+- **NutrientTarget**: nutrientKey, amount? — only overrides are stored; missing row = FDA DV,
+  null amount = not tracked.
+
+Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 
 ## Health Connect mapping
 | Gritmark                 | Health Connect record            |
 |--------------------------|----------------------------------|
 | Workout                  | ExerciseSessionRecord (strength) |
 | Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord |
-| DiaryEntry (per meal)    | NutritionRecord                  |
+| DiaryEntry (per meal)    | NutritionRecord, one per meal per day (`nutrition-<date>-<MEAL>`) |
 | BodyWeightEntry          | WeightRecord                     |

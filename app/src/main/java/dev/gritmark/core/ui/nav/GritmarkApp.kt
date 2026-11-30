@@ -22,6 +22,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import dev.gritmark.nutrition.ui.EatScreen
+import dev.gritmark.nutrition.ui.nutritionGraph
 import dev.gritmark.progress.ProgressScreen
 import dev.gritmark.settings.SettingsScreen
 import dev.gritmark.today.TodayScreen
@@ -71,10 +73,11 @@ fun GritmarkNav() {
             composable<TodayRoute> { TodayScreen(nav, openSettings) }
             composable<TrainRoute> { TrainScreen(nav, openSettings) }
             composable<MoveRoute> { PlaceholderTab("Move", "Run and ride tracking arrives in Milestone 4.", openSettings) }
-            composable<EatRoute> { PlaceholderTab("Eat", "Food tracking arrives in Milestone 3.", openSettings) }
+            composable<EatRoute> { EatScreen(nav, openSettings) }
             composable<ProgressRoute> { ProgressScreen(openSettings) }
             composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
             workoutGraph(nav)
+            nutritionGraph(nav)
         }
     }
 }
