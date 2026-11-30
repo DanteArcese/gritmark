@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -32,7 +33,8 @@ fun RouteMap(route: List<Pair<Double, Double>?>, modifier: Modifier = Modifier, 
     val fitted = remember { booleanArrayOf(false) }
     DisposableEffect(Unit) { map.onResume(); onDispose { map.onPause(); map.onDetach() } }
 
-    AndroidView({ map }, modifier) { m ->
+    // osmdroid can paint outside its bounds inside Compose; clip it to its box.
+    AndroidView({ map }, modifier.clipToBounds()) { m ->
         m.overlays.clear()
         val segments = mutableListOf<MutableList<GeoPoint>>(mutableListOf())
         route.forEach { p -> if (p == null) segments.add(mutableListOf()) else segments.last().add(GeoPoint(p.first, p.second)) }
