@@ -9,11 +9,18 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// API keys live in the git-ignored local.properties (this repo is public).
+// API keys live in the git-ignored local.properties (this repo is public). CI passes them as
+// environment variables from GitHub Actions secrets instead.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+fun secret(name: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: localProps.getProperty(name, "")
+
+// Release builds from GitHub Actions set GRITMARK_BUILD_NUMBER (the workflow run number).
+// It drives versionCode/versionName and enables the in-app updater. Local builds use 0.
+val buildNumber = System.getenv("GRITMARK_BUILD_NUMBER")?.toIntOrNull() ?: 0
+val releaseKeystore = System.getenv("GRITMARK_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "dev.gritmark"
@@ -25,9 +32,21 @@ android {
         applicationId = "dev.gritmark"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
-        buildConfigField("String", "USDA_API_KEY", "\"${localProps.getProperty("USDA_API_KEY", "")}\"")
+        versionCode = 1000 + buildNumber
+        versionName = if (buildNumber > 0) "0.6.$buildNumber" else "0.6.0-dev"
+        buildConfigField("String", "USDA_API_KEY", "\"${secret("USDA_API_KEY")}\"")
+        buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
+        // Where the in-app updater looks for new releases.
+        buildConfigField("String", "UPDATE_REPO", "\"DanteArcese/gritmark\"")
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("GRITMARK_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("GRITMARK_KEY_ALIAS")
+            keyPassword = System.getenv("GRITMARK_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -35,8 +54,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Sideloading: sign release with the debug key unless you set up your own keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            // CI signs with the project key (GitHub secrets) so updates install over each other;
+            // local release builds fall back to the debug key.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -90,6 +110,8 @@ dependencies {
     implementation(libs.mlkit.barcode)
     implementation(libs.play.services.location)
     implementation(libs.osmdroid)
+    implementation(libs.work.runtime)
+    implementation(libs.androidx.lifecycle.process)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

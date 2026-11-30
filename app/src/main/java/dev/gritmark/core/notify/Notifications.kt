@@ -10,6 +10,7 @@ object Channels {
     const val REST_RUNNING = "rest_running"
     const val REST_DONE = "rest_done"
     const val RECORDING = "recording"
+    const val UPDATES = "updates"
 
     fun create(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -32,6 +33,11 @@ object Channels {
         nm.createNotificationChannel(
             NotificationChannel(RECORDING, "Activity recording", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Shown while a run or ride is being recorded"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "New Gritmark versions from GitHub"
             }
         )
     }

@@ -15,6 +15,8 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_OPEN_SETTINGS = "open_settings" }
+
     @Inject lateinit var settingsRepository: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,7 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(UserSettings())
-            GritmarkTheme(settings.themeMode) { GritmarkNav() }
+            GritmarkTheme(settings.themeMode) { GritmarkNav(openSettingsAtStart = intent?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) }
         }
     }
 }

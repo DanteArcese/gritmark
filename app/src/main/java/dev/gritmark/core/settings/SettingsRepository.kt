@@ -3,7 +3,9 @@ package dev.gritmark.core.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,6 +27,9 @@ data class UserSettings(
     val weeklySessionGoal: Int = 3,
     /** Run/ride/walk/hike distance per week, meters. 0 = off. */
     val weeklyDistanceGoalM: Double = 0.0,
+    /** Check GitHub Releases in the background and install new builds (GitHub builds only). */
+    val autoUpdate: Boolean = true,
+    val lastUpdateCheck: Long = 0,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -39,6 +44,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val THEME = stringPreferencesKey("theme_mode")
         val SESSION_GOAL = intPreferencesKey("weekly_session_goal")
         val DISTANCE_GOAL = doublePreferencesKey("weekly_distance_goal_m")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
     }
 
     val settings: Flow<UserSettings> = store.data.map { p ->
@@ -48,6 +55,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             themeMode = p[Keys.THEME].toEnum(ThemeMode.SYSTEM),
             weeklySessionGoal = p[Keys.SESSION_GOAL] ?: 3,
             weeklyDistanceGoalM = p[Keys.DISTANCE_GOAL] ?: 0.0,
+            autoUpdate = p[Keys.AUTO_UPDATE] ?: true,
+            lastUpdateCheck = p[Keys.LAST_UPDATE_CHECK] ?: 0,
         )
     }
 
@@ -56,6 +65,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setThemeMode(v: ThemeMode) = store.edit { it[Keys.THEME] = v.name }
     suspend fun setWeeklySessionGoal(v: Int) = store.edit { it[Keys.SESSION_GOAL] = v }
     suspend fun setWeeklyDistanceGoalM(v: Double) = store.edit { it[Keys.DISTANCE_GOAL] = v }
+    suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
+    suspend fun setLastUpdateCheck(v: Long) = store.edit { it[Keys.LAST_UPDATE_CHECK] = v }
 }
 
 inline fun <reified E : Enum<E>> String?.toEnum(default: E): E =

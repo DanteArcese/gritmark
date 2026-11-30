@@ -51,7 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -266,15 +269,28 @@ private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitS
 
 @Composable
 private fun CellField(value: String, modifier: Modifier, type: KeyboardType, onChange: (String) -> Unit) {
+    // Selecting everything on focus means typing replaces the prefilled number instead of appending.
+    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    var justFocused by remember { mutableStateOf(false) }
+    if (field.text != value) field = field.copy(text = value, selection = TextRange(value.length))
     Surface(modifier.padding(horizontal = 3.dp), shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surface) {
         BasicTextField(
-            value = value,
-            onValueChange = { if (it.length <= 7) onChange(it) },
+            value = field,
+            onValueChange = { v ->
+                if (v.text.length > 7) return@BasicTextField
+                // The tap that focused the field also moves the cursor; keep the select-all instead.
+                if (justFocused && v.text == field.text) { justFocused = false; return@BasicTextField }
+                justFocused = false
+                field = v
+                if (v.text != value) onChange(v.text)
+            },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(keyboardType = type),
-            modifier = Modifier.padding(vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp).onFocusChanged { f ->
+                if (f.isFocused) { field = field.copy(selection = TextRange(0, field.text.length)); justFocused = true }
+            },
         )
     }
 }

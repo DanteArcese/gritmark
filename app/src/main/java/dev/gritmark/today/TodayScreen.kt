@@ -85,7 +85,9 @@ class TodayViewModel @Inject constructor(
     nutrition: NutritionRepository,
     settings: SettingsRepository,
     recorder: RecordingController,
+    val updates: dev.gritmark.core.update.UpdateManager,
 ) : ViewModel() {
+    fun installUpdate(r: dev.gritmark.core.update.ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
     private val today = LocalDate.now()
     val activeWorkout = workouts.observeActiveWorkout().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val recording = recorder.stats
@@ -126,6 +128,7 @@ fun TodayScreen(nav: NavController, onSettings: () -> Unit, vm: TodayViewModel =
     Scaffold(topBar = { TabTopBar("Today", onSettings) }) { p ->
         LazyColumn(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Text(Dates.dayYear(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium) }
+            item { UpdateCard(vm, onSettings) }
             activeWorkout?.let { w ->
                 item { Banner("${w.name} in progress", "Started ${Dates.time(w.startedAt)}", Icons.Filled.FitnessCenter) { nav.navigate(LiveWorkoutRoute) } }
             }
@@ -201,6 +204,31 @@ private fun Banner(title: String, sub: String, icon: androidx.compose.ui.graphic
             Column(Modifier.padding(start = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(sub, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateCard(vm: TodayViewModel, onSettings: () -> Unit) {
+    val st by vm.updates.state.collectAsStateWithLifecycle()
+    val s = st
+    if (s !is dev.gritmark.core.update.UpdateState.Available && s !is dev.gritmark.core.update.UpdateState.Downloading) return
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                when (s) {
+                    is dev.gritmark.core.update.UpdateState.Available -> {
+                        Text("Gritmark ${s.release.versionName} is ready", style = MaterialTheme.typography.titleMedium)
+                        Text("Installing restarts the app. Your data stays.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    is dev.gritmark.core.update.UpdateState.Downloading -> Text("Downloading ${s.release.versionName}… ${(s.progress * 100).toInt()}%")
+                    else -> Unit
+                }
+            }
+            if (s is dev.gritmark.core.update.UpdateState.Available) {
+                if (vm.updates.canInstall()) androidx.compose.material3.Button(onClick = { vm.installUpdate(s.release) }) { Text("Update") }
+                else androidx.compose.material3.TextButton(onClick = onSettings) { Text("Set up") }
             }
         }
     }

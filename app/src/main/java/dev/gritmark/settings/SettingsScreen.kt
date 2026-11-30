@@ -26,7 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gritmark.core.backup.BackupManager
+import androidx.core.net.toUri
 import dev.gritmark.core.body.BodyRepository
+import dev.gritmark.core.update.ReleaseInfo
+import dev.gritmark.core.update.UpdateManager
+import dev.gritmark.core.update.UpdateState
 import dev.gritmark.core.health.HealthConnectManager
 import dev.gritmark.core.health.HealthConnectStatus
 import dev.gritmark.core.settings.SettingsRepository
@@ -48,7 +52,11 @@ class SettingsViewModel @Inject constructor(
     private val body: BodyRepository,
     private val backups: BackupManager,
     val health: HealthConnectManager,
+    val updates: UpdateManager,
 ) : ViewModel() {
+    fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
+    fun checkUpdates() = viewModelScope.launch { updates.check() }
+    fun installUpdate(r: ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
     val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     fun backup(out: java.io.OutputStream?) = viewModelScope.launch {
@@ -109,6 +117,9 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
 
             SettingHeader("Health Connect")
             HealthConnectSection(vm)
+
+            SettingHeader("Updates")
+            UpdatesSection(vm, s)
 
             SettingHeader("Backup")
             BackupSection(vm)
@@ -229,4 +240,51 @@ private fun BackupSection(vm: SettingsViewModel) {
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun UpdatesSection(vm: SettingsViewModel, s: UserSettings) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val state by vm.updates.state.collectAsStateWithLifecycle()
+    var canInstall by remember { mutableStateOf(vm.updates.canInstall()) }
+    // Re-check after returning from the "Install unknown apps" screen.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { canInstall = vm.updates.canInstall(); onPauseOrDispose {} }
+
+    if (!vm.updates.supported) {
+        ListItem(
+            headlineContent = { Text("Version ${vm.updates.currentVersion}") },
+            supportingContent = { Text("This is a local build. Automatic updates work in the builds from GitHub Releases.") },
+        )
+        return
+    }
+    ListItem(
+        headlineContent = { Text("Update automatically") },
+        supportingContent = { Text("Checks GitHub every few hours and installs new versions when you're not using the app or recording. Only the version check goes to GitHub; none of your data.") },
+        trailingContent = { androidx.compose.material3.Switch(checked = s.autoUpdate, onCheckedChange = vm::setAutoUpdate) },
+    )
+    if (!canInstall) ListItem(
+        headlineContent = { Text("Allow Gritmark to install updates") },
+        supportingContent = { Text("One-time Android permission (\"Install unknown apps\").") },
+        modifier = Modifier.clickable {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
+        },
+    )
+    val status = when (val st = state) {
+        UpdateState.Idle -> if (s.lastUpdateCheck > 0) "Last checked ${dev.gritmark.core.time.Dates.day(s.lastUpdateCheck)} ${dev.gritmark.core.time.Dates.time(s.lastUpdateCheck)}" else "Not checked yet"
+        UpdateState.Checking -> "Checking…"
+        is UpdateState.UpToDate -> "You're on the latest version"
+        is UpdateState.Available -> "Version ${st.release.versionName} is available"
+        is UpdateState.Downloading -> "Downloading ${st.release.versionName}… ${(st.progress * 100).toInt()}%"
+        is UpdateState.Installing -> "Installing ${st.release.versionName}…"
+        is UpdateState.Failed -> "Update problem: ${st.message}"
+    }
+    ListItem(
+        headlineContent = { Text("Version ${vm.updates.currentVersion}") },
+        supportingContent = { Text(status) },
+        trailingContent = {
+            val st = state
+            if (st is UpdateState.Available) androidx.compose.material3.Button(enabled = canInstall, onClick = { vm.installUpdate(st.release) }) { Text("Install") }
+            else androidx.compose.material3.TextButton(enabled = st !is UpdateState.Checking && st !is UpdateState.Downloading, onClick = vm::checkUpdates) { Text("Check now") }
+        },
+    )
 }

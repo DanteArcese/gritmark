@@ -44,11 +44,12 @@ private val tabs = listOf(
 )
 
 @Composable
-fun GritmarkNav() {
+fun GritmarkNav(openSettingsAtStart: Boolean = false) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val dest = entry?.destination
     val onTab = tabs.any { t -> dest?.hasRoute(t.cls) == true }
+    androidx.compose.runtime.LaunchedEffect(openSettingsAtStart) { if (openSettingsAtStart) nav.navigate(SettingsRoute) }
 
     Scaffold(
         bottomBar = {

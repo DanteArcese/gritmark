@@ -6,10 +6,16 @@ import dev.gritmark.core.notify.Channels
 import dev.gritmark.workout.rest.RestDoneReceiver
 import dev.gritmark.workout.rest.RestTimer
 import javax.inject.Inject
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class GritmarkApp : Application() {
     @Inject lateinit var restTimer: RestTimer
+    @Inject lateinit var settings: dev.gritmark.core.settings.SettingsRepository
+    @Inject lateinit var updates: dev.gritmark.core.update.UpdateManager
+    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
@@ -20,6 +26,13 @@ class GritmarkApp : Application() {
             userAgentValue = "Gritmark/${BuildConfig.VERSION_NAME} (Android)"
             osmdroidBasePath = java.io.File(filesDir, "osmdroid")
             osmdroidTileCache = java.io.File(cacheDir, "osmdroid-tiles")
+        }
+        // Self-updates from GitHub Releases (only for builds made by the release workflow).
+        if (updates.supported) appScope.launch {
+            settings.settings.map { it.autoUpdate }.distinctUntilChanged().collect { on ->
+                dev.gritmark.core.update.UpdateWorker.schedule(this@GritmarkApp, on)
+                if (on) updates.checkIfStale()
+            }
         }
     }
 }
