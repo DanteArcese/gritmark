@@ -59,7 +59,7 @@ class FoodApi @Inject constructor() {
             .build()
         val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         return withContext(Dispatchers.IO) {
-            http.newCall(req).execute().use { r ->
+            call(req).use { r ->
                 if (r.code == 404) return@use null // OFF answers 404 for unknown products
                 if (!r.isSuccessful) throw FoodApiException("Open Food Facts error ${r.code}")
                 FoodParsers.offProduct(r.body.string())
@@ -68,7 +68,7 @@ class FoodApi @Inject constructor() {
     }
 
     private suspend fun get(req: Request): String = withContext(Dispatchers.IO) {
-        http.newCall(req).execute().use { r ->
+        call(req).use { r ->
             when {
                 r.code == 429 -> throw FoodApiException(
                     if (usingDemoKey) "USDA demo key limit reached. Add your own USDA_API_KEY to local.properties and rebuild." else "Too many searches; try again shortly."
@@ -78,6 +78,22 @@ class FoodApi @Inject constructor() {
                 else -> r.body.string()
             }
         }
+    }
+
+    /** Runs a request, turning low-level network errors into messages a person can act on. */
+    private fun call(req: Request): okhttp3.Response = try {
+        http.newCall(req).execute()
+    } catch (e: java.net.UnknownHostException) {
+        throw FoodApiException(
+            "Can't reach ${req.url.host}. Check that you're online; if you are, a VPN, Private DNS " +
+                "or ad blocker on this phone may be blocking it."
+        )
+    } catch (e: java.net.SocketTimeoutException) {
+        throw FoodApiException("${req.url.host} didn't answer in time. Try again in a moment.")
+    } catch (e: javax.net.ssl.SSLException) {
+        throw FoodApiException("Secure connection to ${req.url.host} failed (${e.javaClass.simpleName}). Check the phone's date/time and network.")
+    } catch (e: java.io.IOException) {
+        throw FoodApiException("Network error talking to ${req.url.host}: ${e.message ?: e.javaClass.simpleName}")
     }
 
     companion object {

@@ -99,7 +99,11 @@ fun BarcodeScanScreen(nav: NavController, vm: BarcodeScanViewModel = hiltViewMod
 
     Scaffold(topBar = { BackTopBar("Scan barcode", { nav.popBackStack() }) }) { p ->
         Box(Modifier.fillMaxSize().padding(p)) {
-            if (granted && state == ScanState.Scanning) CameraPreview(vm::onBarcode)
+            // The camera stays bound for the whole screen; it just ignores codes while a lookup runs.
+            // (Removing the view mid-scan tore down the analyzer thread under a live camera → crash.)
+            var cameraError by remember { mutableStateOf<String?>(null) }
+            if (granted && cameraError == null) CameraPreview(active = state == ScanState.Scanning, onCode = vm::onBarcode, onError = { cameraError = it })
+            cameraError?.let { Text("Camera unavailable: $it", Modifier.align(Alignment.Center).padding(24.dp)) }
             if (!granted) Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Gritmark needs the camera to read barcodes. Images never leave the phone.")
                 Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 12.dp)) { Text("Allow camera") }
@@ -134,9 +138,11 @@ private fun Row(content: @Composable () -> Unit) =
 
 @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
-private fun CameraPreview(onCode: (String) -> Unit) {
+private fun CameraPreview(active: Boolean, onCode: (String) -> Unit, onError: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val isActive by androidx.compose.runtime.rememberUpdatedState(active)
+    val codeCallback by androidx.compose.runtime.rememberUpdatedState(onCode)
     val executor = remember { Executors.newSingleThreadExecutor() }
     val scanner = remember {
         BarcodeScanning.getClient(
@@ -145,27 +151,51 @@ private fun CameraPreview(onCode: (String) -> Unit) {
             ).build()
         )
     }
-    DisposableEffect(Unit) { onDispose { scanner.close(); executor.shutdown() } }
+    val analysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build() }
+    val preview = remember { Preview.Builder().build() }
+    val closed = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val providerRef = remember { java.util.concurrent.atomic.AtomicReference<ProcessCameraProvider?>(null) }
+
+    DisposableEffect(Unit) {
+        analysis.setAnalyzer(executor) { proxy ->
+            try {
+                val media = proxy.image
+                if (closed.get() || !isActive || media == null) { proxy.close(); return@setAnalyzer }
+                scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
+                    .addOnSuccessListener { codes ->
+                        val c = codes.firstNotNullOfOrNull { it.rawValue } ?: return@addOnSuccessListener
+                        ContextCompat.getMainExecutor(context).execute { if (!closed.get()) codeCallback(c) }
+                    }
+                    .addOnCompleteListener { proxy.close() }
+            } catch (e: Exception) {
+                proxy.close() // e.g. the scanner was closed between frames
+            }
+        }
+        onDispose {
+            // Order matters: stop frames, unbind the camera, then release the scanner and thread.
+            closed.set(true)
+            analysis.clearAnalyzer()
+            runCatching { providerRef.get()?.unbind(preview, analysis) }
+            scanner.close()
+            executor.shutdown()
+        }
+    }
 
     AndroidView(factory = { ctx ->
         val view = PreviewView(ctx)
+        preview.surfaceProvider = view.surfaceProvider
         val providerFuture = ProcessCameraProvider.getInstance(ctx)
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-            val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-            analysis.setAnalyzer(executor) { proxy ->
-                val media = proxy.image
-                if (media == null) { proxy.close(); return@setAnalyzer }
-                scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
-                    .addOnSuccessListener { codes -> codes.firstNotNullOfOrNull { it.rawValue }?.let { c -> ContextCompat.getMainExecutor(context).execute { onCode(c) } } }
-                    .addOnCompleteListener { proxy.close() }
+            if (closed.get()) return@addListener
+            try {
+                val provider = providerFuture.get()
+                providerRef.set(provider)
+                provider.unbind(preview, analysis)
+                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            } catch (e: Exception) {
+                onError(e.message ?: e.javaClass.simpleName)
             }
-            provider.unbindAll()
-            provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
         }, ContextCompat.getMainExecutor(ctx))
         view
-    }, modifier = Modifier.fillMaxSize(), onRelease = {
-        runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }
-    })
+    }, modifier = Modifier.fillMaxSize())
 }
