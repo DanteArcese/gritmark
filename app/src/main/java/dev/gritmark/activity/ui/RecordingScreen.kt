@@ -155,7 +155,23 @@ private fun WorkoutPanel(w: dev.gritmark.activity.record.WorkoutLive, recording:
                 Text("Every step is complete. Keep going or finish the recording.", style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
-            Text("Step ${c.index + 1} of ${w.steps.size}${c.rep?.let { " · $it" }.orEmpty()}", style = MaterialTheme.typography.labelMedium)
+            val pl = w.plan
+            Text(
+                if (pl != null) "${if (pl.splitM > 1500) "Mile" else "Km"} ${c.index + 1} of ${w.steps.size} · goal ${Format.clock(Math.round(pl.goalSeconds))}"
+                else "Step ${c.index + 1} of ${w.steps.size}${c.rep?.let { " · $it" }.orEmpty()}",
+                style = MaterialTheme.typography.labelMedium,
+            )
+            w.planStatus?.let { st ->
+                val behind = st.aheadSeconds < -1.5
+                Text(
+                    dev.gritmark.activity.workout.PlanCues.aheadWords(st.aheadSeconds).replaceFirstChar { it.uppercase() } +
+                        (if (kotlin.math.abs(st.aheadSeconds) >= 2) " (${dev.gritmark.activity.workout.WorkoutText.shortDistance(kotlin.math.abs(st.aheadMeters), u)})" else "") +
+                        " · projected ${Format.clock(Math.round(st.projectedSeconds))}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (behind) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                )
+                Text("This split: target ${Format.clock(Math.round(st.targetSplitSeconds))}", style = MaterialTheme.typography.bodySmall)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.type.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 Text(wt.remaining(c, w.progress.remaining, u), style = MaterialTheme.typography.headlineSmall)

@@ -76,6 +76,7 @@ fun NavGraphBuilder.runWorkoutGraph(nav: NavController) {
     composable<RunWorkoutsRoute> { RunWorkoutsScreen(nav) }
     composable<RunWorkoutEditRoute> { RunWorkoutEditScreen(nav) }
     composable<RunWorkoutImportRoute> { RunWorkoutImportScreen(nav) }
+    composable<PacePlanRoute> { PacePlanScreen(nav) }
 }
 
 // ---------------------------------------------------------------- list
@@ -108,6 +109,7 @@ fun RunWorkoutsScreen(nav: NavController, vm: RunWorkoutsViewModel = hiltViewMod
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                     DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("New pace plan") }, onClick = { menu = false; nav.navigate(PacePlanRoute()) })
                         DropdownMenuItem({ Text("Import") }, onClick = { menu = false; nav.navigate(RunWorkoutImportRoute) })
                         DropdownMenuItem({ Text("Export all") }, enabled = !list.isNullOrEmpty(), onClick = { menu = false; exporter.launch("gritmark-run-workouts.json") })
                     }
@@ -136,7 +138,7 @@ fun RunWorkoutsScreen(nav: NavController, vm: RunWorkoutsViewModel = hiltViewMod
                     headlineContent = { Text(w.name) },
                     supportingContent = { def?.let { Text(WorkoutText.summary(it, s.unitSystem), style = MaterialTheme.typography.bodySmall) } },
                     trailingContent = { IconButton(onClick = { vm.delete(w.id) }) { Icon(Icons.Filled.Delete, "Delete ${w.name}") } },
-                    modifier = Modifier.clickable { nav.navigate(RunWorkoutEditRoute(w.id)) },
+                    modifier = Modifier.clickable { nav.navigate(if (def?.plan != null) PacePlanRoute(w.id) else RunWorkoutEditRoute(w.id)) },
                 )
                 HorizontalDivider()
             }

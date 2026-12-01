@@ -33,6 +33,8 @@ data class UserSettings(
     val voiceCues: Boolean = true,
     /** Announce every km / mile on any recording. */
     val spokenSplits: Boolean = false,
+    /** "Speed up" / "ease off" when off a step's pace target for ~20 s (#26). */
+    val offPaceAlerts: Boolean = false,
     /** Height in meters (0 = not set) and sex ("M", "F" or ""), for the Navy body-fat estimate. */
     val heightM: Double = 0.0,
     /** Body goal for calorie/protein suggestions (#14). */
@@ -66,6 +68,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")
         val VOICE_CUES = booleanPreferencesKey("voice_cues")
         val SPOKEN_SPLITS = booleanPreferencesKey("spoken_splits")
+        val OFF_PACE = booleanPreferencesKey("off_pace_alerts")
         val REMINDERS = stringPreferencesKey("reminders")
         val HEIGHT = androidx.datastore.preferences.core.doublePreferencesKey("height_m")
         val SEX = stringPreferencesKey("sex")
@@ -90,6 +93,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             autoUpdate = p[Keys.AUTO_UPDATE] ?: true,
             voiceCues = p[Keys.VOICE_CUES] ?: true,
             spokenSplits = p[Keys.SPOKEN_SPLITS] ?: false,
+            offPaceAlerts = p[Keys.OFF_PACE] ?: false,
             reminders = dev.gritmark.core.remind.Reminders.decode(p[Keys.REMINDERS]),
             heightM = p[Keys.HEIGHT] ?: 0.0,
             sex = p[Keys.SEX] ?: "",
@@ -114,6 +118,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
     suspend fun setVoiceCues(v: Boolean) = store.edit { it[Keys.VOICE_CUES] = v }
     suspend fun setSpokenSplits(v: Boolean) = store.edit { it[Keys.SPOKEN_SPLITS] = v }
+    suspend fun setOffPaceAlerts(v: Boolean) = store.edit { it[Keys.OFF_PACE] = v }
     suspend fun setBodyGoal(g: dev.gritmark.progress.BodyGoal) = store.edit {
         it[Keys.GOAL_DIR] = g.direction.name; it[Keys.GOAL_RATE] = g.rateKgPerWeek; it[Keys.GOAL_PROTEIN] = g.proteinGPerKg
     }

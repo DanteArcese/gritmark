@@ -74,3 +74,34 @@ recoveries keep counting when you stand still; the Pause button still stops the 
 > `distance` ("400 m", "1 mi"), and optionally `pace` (easy/tempo/interval/repetition, or like
 > "8:00-8:15 /mi") and `note`. Use `{"repeat": N, "steps": [...]}` for intervals. Reply with only
 > the JSON in a code block. My workouts: …
+
+## Pace plans (target splits)
+
+For a race or a steady run, a **pace plan** replaces `steps` with a goal and target splits.
+Create one in the app (**Move → ⋮ → Run workouts → ⋮ → New pace plan**, or **Make a race pace
+plan** on the running goal) or import:
+
+```json
+{ "workouts": [
+  { "name": "5K race", "goal": { "distance": "5 km", "time": "24:45", "strategy": "negative" }, "splitUnit": "mi" },
+  { "name": "5K splits", "goal": { "distance": "5 km" }, "splitUnit": "mi", "splits": ["8:05", "8:00", "7:55", "0:45"] }
+] }
+```
+
+| Field | Notes |
+|---|---|
+| `goal.distance` | `"5 km"`, `"10K"`, `"3 mi"`, `"half"`, `"marathon"`, or meters |
+| `goal.time` | Goal time, `"24:45"` or `"1:45:00"` |
+| `goal.strategy` | `even` (default) or `negative`: each full split 5 s faster than the one before (`goal.step` changes the 5 s) |
+| `splitUnit` | `km` (default) or `mi` |
+| `splits` | Optional target time per split; the last covers the partial distance. Given splits win over the strategy |
+
+While you run, the recording screen shows the current split's target, how far ahead or behind
+the plan you are (seconds and distance) and your projected finish; each split is spoken with
+its time, target, ahead/behind and projected finish. The summary lists target vs actual per
+split and your finish vs the goal. Indoors, splits are timed at their target pace.
+
+**Off-pace alerts** (Settings → Recording, off by default): in any step with a pace target, a
+beep and "speed up" / "ease off" when your pace stays outside the target (±5 s/km) for ~20 s,
+at most once a minute.
+

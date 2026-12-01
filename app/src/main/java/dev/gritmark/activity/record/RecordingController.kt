@@ -61,6 +61,9 @@ data class WorkoutLive(
     /** Distance and moving time so far in the current step. */
     val stepMeters: Double,
     val stepSeconds: Double,
+    /** Pace plan (#26) and where you stand against it (null indoors: no live distance). */
+    val plan: dev.gritmark.activity.workout.PacePlan? = null,
+    val planStatus: dev.gritmark.activity.workout.PlanStatus? = null,
 ) {
     val current get() = steps.getOrNull(progress.index)
     val next get() = steps.getOrNull(progress.index + 1)
@@ -87,6 +90,7 @@ class RecordingController @Inject constructor(
     private var plannedName: String? = null
     private val route = mutableListOf<Pair<Double, Double>?>()
     private var workoutName: String? = null
+    private var plan: dev.gritmark.activity.workout.PacePlan? = null
     private var steps: List<dev.gritmark.activity.workout.FlatStep> = emptyList()
     private val skips = mutableListOf<Double>()
     private var indoor = false
@@ -232,6 +236,7 @@ class RecordingController @Inject constructor(
     private fun loadWorkout(a: Activity) {
         val def = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)
         workoutName = def?.name
+        plan = def?.plan
         steps = def?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
         skips.clear(); skips += dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips)
     }
@@ -244,7 +249,7 @@ class RecordingController @Inject constructor(
 
     private fun reset() {
         activity = null; acc = null; route.clear(); planned = emptyList(); plannedName = null
-        workoutName = null; steps = emptyList(); skips.clear(); _stats.value = null
+        workoutName = null; plan = null; steps = emptyList(); skips.clear(); _stats.value = null
         ticker?.cancel(); ticker = null; indoor = false; indoorMs = 0
     }
 
@@ -256,7 +261,9 @@ class RecordingController @Inject constructor(
         else t.points.forEach { m += it.distance; s += it.movingMs / 1000.0 }
         val p = dev.gritmark.activity.workout.StepEngine.progress(steps, m, s, skips)
         val moving = if (indoor) indoorMs / 1000.0 else t.movingMs / 1000.0
-        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, moving - p.startSeconds)
+        val pp = plan
+        val status = if (pp != null && !indoor) dev.gritmark.activity.workout.PacePlans.status(pp, t.distance, moving) else null
+        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, moving - p.startSeconds, pp, status)
     }
 
     private fun publish() {

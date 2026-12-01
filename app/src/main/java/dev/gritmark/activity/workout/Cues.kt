@@ -53,6 +53,38 @@ object Cues {
     }
 }
 
+/** Words for pace plans (#26). */
+object PlanCues {
+    private fun unitWord(p: PacePlan, n: Int) = if (p.splitM > 1500) (if (n == 1) "mile" else "miles") else (if (n == 1) "kilometer" else "kilometers")
+    fun aheadWords(ahead: Double): String {
+        val s = Math.round(kotlin.math.abs(ahead))
+        return when { s < 2 -> "on plan"; ahead > 0 -> "$s seconds ahead"; else -> "$s seconds behind" }
+    }
+
+    fun start(p: PacePlan, name: String): Cue = Cue(
+        "$name. ${Cues.distanceWords(p.distanceM, p.splitM < 1500)} in ${Cues.clockWords(p.goalSeconds)}. First ${unitWord(p, 1)} ${Cues.clockWords(p.splitSeconds.first())}.",
+        alert = true,
+    )
+
+    fun split(p: PacePlan, n: Int, splitSeconds: Double, status: PlanStatus): Cue {
+        val target = p.splitSeconds.getOrNull(n - 1)
+        return Cue(
+            "${unitWord(p, 1).replaceFirstChar { it.uppercase() }} $n, ${Cues.clockWords(splitSeconds)}" +
+                (target?.let { ", target ${Cues.clockWords(it)}" } ?: "") +
+                ", ${aheadWords(status.aheadSeconds)}. Projected finish ${Cues.clockWords(status.projectedSeconds)}.",
+            alert = false,
+        )
+    }
+
+    fun finished(p: PacePlan, seconds: Double): Cue {
+        val diff = seconds - p.goalSeconds
+        val verdict = when { kotlin.math.abs(diff) < 1 -> "right on your goal"; diff < 0 -> "${Math.round(-diff)} seconds under your goal"; else -> "${Math.round(diff)} seconds over your goal" }
+        return Cue("Finished in ${Cues.clockWords(seconds)}, $verdict.", alert = true)
+    }
+
+    fun offPace(side: Int): Cue = Cue(if (side > 0) "Speed up" else "Ease off", alert = true)
+}
+
 /**
  * Turns successive recording snapshots into cues: a step change (including the first step when
  * a workout starts), the end of the workout, and optional distance splits.
@@ -61,19 +93,39 @@ class CueTracker(private val splitMeters: Double) {
     private var lastIndex: Int? = null
     private var lastSplit = -1
     private var lastSplitSeconds = 0L
+    private val offPace = OffPaceMonitor()
 
-    fun feed(steps: List<FlatStep>, index: Int?, done: Boolean, meters: Double, movingSeconds: Long, spokenSplits: Boolean, u: UnitSystem): List<Cue> {
+    /**
+     * With a pace [plan] (#26), splits follow the plan's unit and are always announced with the
+     * target, ahead/behind and projected finish, and per-split step cues are left out. With
+     * [offPaceAlerts], a step with a pace target nudges when [currentSecPerKm] stays outside it.
+     */
+    fun feed(
+        steps: List<FlatStep>, index: Int?, done: Boolean, meters: Double, movingSeconds: Long, spokenSplits: Boolean, u: UnitSystem,
+        plan: PacePlan? = null, planName: String = "", currentSecPerKm: Double? = null, offPaceAlerts: Boolean = false,
+    ): List<Cue> {
         val out = mutableListOf<Cue>()
         if (index != null && index != lastIndex) {
-            if (done) { if (lastIndex != null) out += Cues.finished() }
-            else out += Cues.stepStart(steps[index], steps.size, u)
+            when {
+                plan != null && done -> if (lastIndex != null) out += PlanCues.finished(plan, PacePlans.finishSeconds(plan, meters, movingSeconds.toDouble()))
+                plan != null -> if (lastIndex == null) out += PlanCues.start(plan, planName)
+                done -> if (lastIndex != null) out += Cues.finished()
+                else -> out += Cues.stepStart(steps[index], steps.size, u)
+            }
             lastIndex = index
         }
-        val n = (meters / splitMeters).toInt()
+        val unit = plan?.splitM ?: splitMeters
+        val n = (meters / unit).toInt()
         if (lastSplit < 0) { lastSplit = n; lastSplitSeconds = movingSeconds } // don't announce on (re)start
         else if (n > lastSplit) {
-            if (spokenSplits) out += Cues.split(n, movingSeconds, (movingSeconds - lastSplitSeconds).toDouble() / (n - lastSplit), u)
+            val splitTime = (movingSeconds - lastSplitSeconds).toDouble() / (n - lastSplit)
+            if (plan != null) { if (n <= plan.splitSeconds.lastIndex) out += PlanCues.split(plan, n, splitTime, PacePlans.status(plan, meters, movingSeconds.toDouble())) }
+            else if (spokenSplits) out += Cues.split(n, movingSeconds, splitTime, u)
             lastSplit = n; lastSplitSeconds = movingSeconds
+        }
+        if (offPaceAlerts && !done && index != null) {
+            val side = offPace.feed(steps.getOrNull(index)?.pace, currentSecPerKm, movingSeconds)
+            if (side != 0) out += PlanCues.offPace(side)
         }
         return out
     }

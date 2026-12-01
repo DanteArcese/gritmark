@@ -74,6 +74,7 @@ data class TrackDetail(
     /** Structured workout: completed steps and how many there were in total. */
     val steps: List<dev.gritmark.activity.workout.StepResult> = emptyList(),
     val stepCount: Int = 0,
+    val plan: dev.gritmark.activity.workout.PacePlan? = null,
 )
 
 @HiltViewModel
@@ -96,14 +97,15 @@ class ActivityDetailViewModel @Inject constructor(
             var seg = pts.firstOrNull()?.segment
             pts.forEach { p -> if (p.segment != seg) { route += null; seg = p.segment }; route += p.lat to p.lon }
             val planned = a.plannedRouteId?.let { repo.route(it) }?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
-            val flat = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
+            val def = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)
+            val flat = def?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
             // Indoors there's only the total distance: spread it evenly over the moving time.
             val (ms, ts) = if (a.indoor) listOf(0.0, a.distanceMeters) to listOf(0.0, a.movingSeconds.toDouble())
                 else (listOf(0.0) + acc.points.map { it.distance }) to (listOf(0.0) + acc.points.map { it.movingMs / 1000.0 })
             val results = if (flat.isEmpty()) emptyList() else dev.gritmark.activity.workout.StepEngine.results(
                 flat, ms, ts, dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips),
             )
-            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned, results, flat.size)
+            track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned, results, flat.size, def?.plan)
         }
     }
 
@@ -181,7 +183,8 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
                     }
                 }
             }
-            if (t != null && t.stepCount > 0) item { WorkoutStepsCard(t.steps, t.stepCount, u) }
+            if (t != null && t.plan != null) item { PacePlanCard(t.plan, t.steps, u) }
+            else if (t != null && t.stepCount > 0) item { WorkoutStepsCard(t.steps, t.stepCount, u) }
             if (t != null && t.efforts.isNotEmpty()) item {
                 SectionCard("Best efforts", Modifier.padding(horizontal = 16.dp)) {
                     t.efforts.mapNotNull { e -> runCatching { BestEffortDistance.valueOf(e.distanceKey) }.getOrNull()?.let { it to e.seconds } }
@@ -265,5 +268,43 @@ private fun WorkoutStepsCard(steps: List<dev.gritmark.activity.workout.StepResul
             wt.pace(r.step.pace, u)?.let { Text("  target $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (steps.size < total) Text("${total - steps.size} step(s) not reached.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Pace plan result (#26): each split's target vs actual, and the finish vs the goal. */
+@Composable
+private fun PacePlanCard(p: dev.gritmark.activity.workout.PacePlan, splits: List<dev.gritmark.activity.workout.StepResult>, u: dev.gritmark.core.units.UnitSystem) {
+    val clock: (Double) -> String = { dev.gritmark.activity.workout.clockText(it) }
+    val unit = if (p.splitM > 1500) "Mile" else "Km"
+    val done = splits.size == p.splitSeconds.size
+    val total = splits.sumOf { it.seconds }
+    SectionCard("Pace plan · goal ${clock(p.goalSeconds)}", Modifier.padding(horizontal = 16.dp)) {
+        if (done) {
+            val diff = total - p.goalSeconds
+            Text(
+                "Finished in ${clock(total)} · " + if (kotlin.math.abs(diff) < 1) "on goal" else "${Math.round(kotlin.math.abs(diff))} s ${if (diff < 0) "under" else "over"} goal",
+                style = MaterialTheme.typography.titleMedium, color = if (diff <= 0.5) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+            )
+        } else Text("${splits.size} of ${p.splitSeconds.size} splits run", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth()) {
+            listOf("Split", "Target", "Actual", "±").forEachIndexed { i, h ->
+                Text(h, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = if (i == 0) TextAlign.Start else TextAlign.End)
+            }
+        }
+        var cumulative = 0.0; var planned = 0.0
+        splits.forEachIndexed { i, r ->
+            val target = p.splitSeconds[i]
+            val diff = r.seconds - target
+            cumulative += r.seconds; planned += target
+            Row(Modifier.fillMaxWidth()) {
+                val last = i == p.splitSeconds.lastIndex && p.lengthOf(i) < p.splitM - 1
+                Text(if (last) dev.gritmark.activity.workout.WorkoutText.shortDistance(p.lengthOf(i), u) else "$unit ${i + 1}", Modifier.weight(1f))
+                Text(clock(target), Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(clock(r.seconds), Modifier.weight(1f), textAlign = TextAlign.End)
+                Text((if (diff > 0) "+" else "−") + Math.round(kotlin.math.abs(diff)), Modifier.weight(1f), textAlign = TextAlign.End,
+                    color = if (diff > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary)
+            }
+        }
+        if (splits.isNotEmpty()) Text("Overall: ${dev.gritmark.activity.workout.PlanCues.aheadWords(planned - cumulative)} after ${splits.size} split(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
