@@ -60,6 +60,7 @@ class SettingsViewModel @Inject constructor(
     fun setBarbell(b: dev.gritmark.workout.data.BarbellSetup) = viewModelScope.launch { repo.setBarbell(b) }
     fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
     fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
+    fun setOffPaceAlerts(v: Boolean) = viewModelScope.launch { repo.setOffPaceAlerts(v) }
     fun checkUpdates() = viewModelScope.launch { updates.check() }
     fun installUpdate(r: ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
     val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -146,6 +147,11 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders:
                 headlineContent = { Text("Announce splits") },
                 supportingContent = { Text("Every ${if (s.unitSystem == UnitSystem.METRIC) "kilometer" else "mile"}: distance, time and split pace") },
                 trailingContent = { androidx.compose.material3.Switch(checked = s.spokenSplits, onCheckedChange = vm::setSpokenSplits) },
+            )
+            ListItem(
+                headlineContent = { Text("Off-pace alerts") },
+                supportingContent = { Text("In steps with a pace target: a beep and \"speed up\" or \"ease off\" after ~20 s off pace, at most once a minute") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.offPaceAlerts, onCheckedChange = vm::setOffPaceAlerts) },
             )
 
             SettingHeader("Health Connect")

@@ -109,7 +109,9 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
               { "type": "warmup", "distance": "1 mi" },
               { "type": "work", "time": "20:00", "pace": "tempo" },
               { "type": "cooldown", "distance": "1 mi" }
-            ] }
+            ] },
+            { "name": "5K race", "goal": { "distance": "5 km", "time": "24:45", "strategy": "negative" }, "splitUnit": "mi" },
+            { "name": "5K splits", "goal": { "distance": "5 km" }, "splitUnit": "mi", "splits": ["8:05", "8:00", "7:55", "0:45"] }
           ]
         }
         """.trimIndent(),
@@ -117,7 +119,9 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
             "A step has \"type\" (warmup, work, recovery or cooldown), either \"time\" (\"m:ss\", \"90 s\", \"12 min\") or " +
             "\"distance\" (\"400 m\", \"1.5 km\", \"1 mi\"), optionally \"pace\" (easy, tempo, interval, repetition, or a " +
             "pace like \"8:00-8:15 /mi\", \"5:00/km\", \"1:40 /400m\") and a short \"note\" that is read aloud. Use " +
-            "{\"repeat\": N, \"steps\": [...]} for intervals.",
+            "{\"repeat\": N, \"steps\": [...]} for intervals. For a race or steady run with target splits, use a pace plan " +
+            "instead of steps: {\"name\", \"goal\": {\"distance\": \"5 km\", \"time\": \"24:45\", \"strategy\": \"even\" or \"negative\"}, " +
+            "\"splitUnit\": \"km\" or \"mi\"} and optionally \"splits\": [\"8:05\", \"8:00\", …] (the last one covers the partial distance).",
     ),
     HISTORY(
         "lifting history",

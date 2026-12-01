@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.25 — Pace plans (#26)
+- Pace plans: a distance, a goal time and target splits (even, negative or your own, per km or
+  mile), made in the app, from the running goal, or imported as JSON.
+- While running: the split's target, seconds and distance ahead or behind, and projected finish;
+  each split is spoken with its target and where you stand. The summary shows target vs actual
+  per split and the finish vs the goal. Works indoors too (splits timed at target pace).
+- Off-pace alerts (setting, off by default) for any step with a pace target.
+
 ## 0.24.1 — Keyboard fix (#17)
 - The rest timer bar (and any screen's bottom content: route name, measurement fields) now sits
   just above the on-screen keyboard instead of under it; nothing moves when the keyboard is

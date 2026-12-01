@@ -147,4 +147,18 @@ class ActivityRecordingTest {
         assertNotNull(a.workoutJson)
         assertEquals(listOf(40.0), dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips))
     }
+
+    @Test fun pacePlanLiveStatus() = runBlocking {
+        val rec = RecordingController(ctx, repo)
+        val plan = dev.gritmark.activity.workout.PacePlans.generate(2000.0, 500.0, 1000.0) // 4:10 /km
+        rec.start(ActivityType.RUN, now = 0, workout = dev.gritmark.activity.workout.PacePlans.toDef("2K", plan))
+        expectedPoints = 289
+        rec.feed(List(289) { fix(it, 1000, 1000.0 / 240) }) // 1.2 km at 4:00 /km
+        val w = rec.stats.value!!.workout!!
+        assertEquals(1, w.progress.index)                     // into the second split
+        val st = w.planStatus!!
+        assertTrue("ahead ${st.aheadSeconds}", st.aheadSeconds in 8.0..16.0) // ~12 s up on 4:10 pace
+        assertTrue(st.projectedSeconds < 500)
+        rec.discard()
+    }
 }

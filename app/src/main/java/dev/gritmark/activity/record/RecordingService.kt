@@ -106,7 +106,11 @@ class RecordingService : Service() {
                 if (s == null || s.status != RecordingStatus.RECORDING) return@collect
                 val t = tracker ?: dev.gritmark.activity.workout.CueTracker(if (u.unitSystem == UnitSystem.METRIC) 1000.0 else 1609.344).also { tracker = it }
                 val w = s.workout
-                t.feed(w?.steps.orEmpty(), w?.progress?.index, w?.progress?.done ?: false, s.distanceMeters, s.movingSeconds, u.spokenSplits, u.unitSystem)
+                t.feed(
+                    w?.steps.orEmpty(), w?.progress?.index, w?.progress?.done ?: false, s.distanceMeters, s.movingSeconds, u.spokenSplits, u.unitSystem,
+                    plan = if (s.indoor) null else w?.plan, planName = w?.name.orEmpty(),
+                    currentSecPerKm = s.currentSpeedMps.takeIf { it > 0.5 && !s.indoor }?.let { 1000 / it }, offPaceAlerts = u.offPaceAlerts,
+                )
                     .forEach { cues.play(it, u.voiceCues) }
             }
         }

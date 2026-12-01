@@ -189,6 +189,9 @@ fun RunningGoalScreen(nav: NavController, vm: RunningGoalViewModel = hiltViewMod
                 if (date != null) TextButton(onClick = { date = null }) { Text("No date") }
             }
             Button(enabled = seconds != null, onClick = { vm.save(distance, seconds!!, date); nav.popBackStack() }, modifier = Modifier.fillMaxWidth()) { Text("Save goal") }
+            if (seconds != null) OutlinedButton(onClick = { nav.navigate(dev.gritmark.activity.workout.PacePlanRoute(0, distance.meters, seconds.toDouble())) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Make a race pace plan")
+            }
             Text("Tip: mark a run as a race or time trial from its summary to highlight it on the goal chart.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

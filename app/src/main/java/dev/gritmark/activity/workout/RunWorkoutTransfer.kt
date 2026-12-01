@@ -33,11 +33,45 @@ object RunWorkoutTransfer {
         val out = list.mapIndexedNotNull { i, el ->
             val o = el as? JsonObject ?: return@mapIndexedNotNull null
             val name = o.str("name")?.trim().orEmpty().ifBlank { "Workout ${i + 1}" }
+            if (o["goal"] != null || o["splits"] is JsonArray) return@mapIndexedNotNull plan(o, name, problems)
             val steps = (o["steps"] as? JsonArray).orEmpty().mapIndexedNotNull { j, s -> step(s, "$name, step ${j + 1}", problems) }
             if (steps.isEmpty()) { problems += "\"$name\" has no usable steps."; null } else RunWorkoutDef(name, steps, o.str("notes").orEmpty())
         }
         if (out.isEmpty() && problems.isEmpty()) problems += "No workouts found."
         return Parsed(out, problems)
+    }
+
+    /**
+     * A pace plan (#26): `"goal": {"distance": "5 km", "time": "24:45", "strategy": "even" | "negative"}`
+     * and/or `"splits": ["8:05", "8:00", …]`, with `"splitUnit": "km" | "mi"` (default km).
+     * Given splits win; the goal's distance (if any) sets where the last, partial split ends.
+     */
+    private fun plan(o: JsonObject, name: String, problems: MutableList<String>): RunWorkoutDef? {
+        val goal = o["goal"] as? JsonObject
+        val unitText = (o.str("splitUnit") ?: goal?.str("splitUnit") ?: "km").lowercase()
+        val splitM = if (unitText.startsWith("mi")) 1609.344 else 1000.0
+        val distance = goal?.str("distance")?.let(::raceDistance)
+        if (goal?.str("distance") != null && distance == null) problems += "\"$name\": couldn't read distance \"${goal.str("distance")}\"."
+        val splits = (o["splits"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content?.let(::duration) }
+        val strategy = goal?.str("strategy")?.lowercase()?.let { if (it.startsWith("neg")) PacePlans.NEGATIVE else PacePlans.EVEN } ?: PacePlans.EVEN
+        val p = when {
+            !splits.isNullOrEmpty() -> PacePlans.custom(splits, splitM, distance).let { if (goal?.str("strategy") != null) it.copy(strategy = strategy) else it }
+            distance != null -> {
+                val time = goal.str("time")?.let(::duration)
+                if (time == null) { problems += "\"$name\": the goal needs a time like \"24:45\"; skipped."; return null }
+                PacePlans.generate(distance, time, splitM, strategy, goal.str("step")?.let(::duration) ?: 5.0)
+            }
+            else -> { problems += "\"$name\": a pace plan needs a goal distance and time, or splits; skipped."; return null }
+        }
+        return PacePlans.toDef(name, p, o.str("notes").orEmpty())
+    }
+
+    /** Race distances by name too: "5K", "10 km", "half", "marathon", "1 mi". */
+    fun raceDistance(s: String): Double? = when (s.trim().lowercase().replace(Regex("[^a-z0-9.]"), "")) {
+        "half", "halfmarathon", "hm" -> 21097.5
+        "marathon", "full" -> 42195.0
+        "mile" -> 1609.344
+        else -> distance(s)
     }
 
     private fun step(el: JsonElement, where: String, problems: MutableList<String>): RunStep? {
@@ -111,7 +145,14 @@ object RunWorkoutTransfer {
                 add(buildJsonObject {
                     put("name", d.name)
                     if (d.notes.isNotBlank()) put("notes", d.notes)
-                    put("steps", buildJsonArray {
+                    val p = d.plan
+                    if (p != null) {
+                        put("goal", buildJsonObject {
+                            put("distance", "${trim(Math.round(p.distanceM * 10) / 10.0)} m"); put("time", fmtClock(p.goalSeconds)); put("strategy", p.strategy)
+                        })
+                        put("splitUnit", if (p.splitM > 1500) "mi" else "km")
+                        put("splits", buildJsonArray { p.splitSeconds.forEach { add(JsonPrimitive(fmtClock(it))) } })
+                    } else put("steps", buildJsonArray {
                         d.steps.forEach { s ->
                             when (s) {
                                 is RunStep.Single -> add(single(s, metric))

@@ -36,6 +36,10 @@ object WorkoutText {
 
     /** One line per top-level step for lists: "Warm-up 10 min · 6× (Work 400 m @ Interval, Recovery 90 s) · Cool-down 10 min". */
     fun summary(def: RunWorkoutDef, u: UnitSystem): String {
+        def.plan?.let { p ->
+            val how = when (p.strategy) { PacePlans.NEGATIVE -> "negative splits"; PacePlans.CUSTOM -> "custom splits"; else -> "even splits" }
+            return "Pace plan: ${shortDistance(p.distanceM, u)} in ${clockText(p.goalSeconds)} · $how (${p.splitSeconds.size} × ${if (p.splitM > 1500) "mile" else "km"})"
+        }
         fun one(s: RunStep.Single) = "${s.type.title} ${s.length.seconds?.let(::fmtDuration) ?: shortDistance(s.length.meters!!, u)}" +
             (pace(s.pace, u)?.let { " @ $it" }.orEmpty())
         return def.steps.joinToString(" · ") { s ->

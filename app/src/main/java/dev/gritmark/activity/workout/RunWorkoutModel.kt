@@ -29,7 +29,7 @@ sealed interface RunStep {
 }
 
 @Serializable
-data class RunWorkoutDef(val name: String, val steps: List<RunStep>, val notes: String = "")
+data class RunWorkoutDef(val name: String, val steps: List<RunStep>, val notes: String = "", val plan: PacePlan? = null)
 
 /** One step after expanding repeats, as the recorder follows it. */
 data class FlatStep(
