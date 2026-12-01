@@ -70,3 +70,14 @@ hand. Past sessions that weren't done show as missed.
 > certain weeks). Define structured runs in `runWorkouts` (format: steps with `type`, `time` or `distance`, `pace`, and `repeat` blocks). Include the lifting routines in `routines` (each with `name` and `exercises`
 > having `name`, `sets`, `reps` like "6-8", `rest` in seconds). Reply with only the JSON in a
 > code block. My program: …
+
+## Importing again (updating)
+
+A plan whose name you already have is **updated in place**: same plan, still active if it was,
+with the file's name, start, weeks, notes and sessions. Sessions that still exist on the same
+weeks and weekday keep their done / skipped marks; removed ones lose theirs. Routines in the
+file update the same-named routines (see ROUTINE_FORMAT.md) and run workouts replace the
+same-named ones. The preview shows **New / Update / Unchanged** for the plan, each routine and
+each run workout, with the changes (sessions added, removed or moved, dates, weeks). An
+unchanged file writes nothing. **Import as new copies** keeps the old behaviour: a new plan
+that becomes active.

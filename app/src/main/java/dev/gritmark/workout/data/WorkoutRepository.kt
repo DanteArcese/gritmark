@@ -74,16 +74,71 @@ class WorkoutRepository @Inject constructor(
     }
 
     // Import / export
-    data class ImportResult(val routines: Int, val exercises: Int, val newExercises: List<String>)
+    data class ImportResult(
+        val routines: Int, val exercises: Int, val newExercises: List<String>,
+        val updated: Int = 0, val unchanged: Int = 0,
+        /** Routine id by the file's routine name (new or updated), for plans that refer to them. */
+        val ids: Map<String, Long> = emptyMap(),
+    )
 
-    /** Resolves each exercise against the library (creating custom ones as needed) and adds the routines. */
-    suspend fun importRoutines(plan: List<PlannedRoutine>): ImportResult = db.withTransaction {
+    private fun nameKey(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+    /** The existing routine each file routine would update (same name, ignoring case and punctuation; newest wins). */
+    private suspend fun existingByName(): Map<String, Routine> = routines.observeAll().first().sortedBy { it.id }.associateBy { nameKey(it.name) }
+
+    /** A stored routine as the file format sees it (for comparing). */
+    private suspend fun asPlanned(r: Routine): PlannedRoutine =
+        RoutineTransfer.parse(RoutineTransfer.export(listOf(r to routines.itemsFull(r.id)))).routines.single()
+
+    /**
+     * New / Update (with what changes) / Unchanged for each routine in a file (#16). Exercises are
+     * compared by the library exercise they resolve to.
+     */
+    suspend fun previewRoutines(plan: List<PlannedRoutine>): List<ItemPreview> {
+        ensureSeeded()
+        val library = exercises.observeActive().first()
+        val existing = existingByName()
+        val units = settings.settings.first().unitSystem
+        fun keyOf(e: PlannedExercise) = ExerciseMatcher.match(e.name, e.equipment, library)?.id?.toString() ?: "new:" + ExerciseMatcher.normalize(e.name)
+        return plan.map { r ->
+            val old = existing[nameKey(r.name)] ?: return@map ItemPreview(r.name, ImportStatus.NEW)
+            val o = asPlanned(old)
+            val changes = ImportDiff.routineChanges(ImportDiff.signature(o, ::keyOf), ImportDiff.signature(r, ::keyOf), o.notes, r.notes) { Format.weight(it, units) }
+            ItemPreview(r.name, if (changes.isEmpty()) ImportStatus.UNCHANGED else ImportStatus.UPDATE, changes)
+        }
+    }
+
+    /**
+     * Resolves each exercise against the library (creating custom ones as needed) and saves the
+     * routines. A routine whose name matches an existing one updates it in place (same id, so past
+     * workouts and plan sessions keep pointing at it) unless [modes] says COPY for that name;
+     * unchanged ones are left alone.
+     */
+    suspend fun importRoutines(plan: List<PlannedRoutine>, modes: Map<String, ImportMode> = emptyMap()): ImportResult {
+        val preview = previewRoutines(plan).associateBy { it.name }
+        val existing = existingByName()
+        return db.withTransaction { saveRoutines(plan, modes, preview, existing) }
+    }
+
+    private suspend fun saveRoutines(plan: List<PlannedRoutine>, modes: Map<String, ImportMode>, preview: Map<String, ItemPreview>, existing: Map<String, Routine>): ImportResult {
         ensureSeededLocked()
         val library = exercises.observeActive().first().toMutableList()
         val created = mutableListOf<String>()
-        var count = 0
+        val ids = mutableMapOf<String, Long>()
+        var count = 0; var updated = 0; var unchanged = 0
         plan.forEach { r ->
-            val rid = routines.insert(Routine(name = r.name, notes = r.notes, sortOrder = routines.nextSortOrder()))
+            val old = existing[nameKey(r.name)]
+            val mode = modes[r.name] ?: ImportMode.UPDATE
+            if (old != null && mode == ImportMode.UPDATE && preview[r.name]?.status == ImportStatus.UNCHANGED) {
+                unchanged++; ids[r.name] = old.id; return@forEach
+            }
+            val rid = if (old != null && mode == ImportMode.UPDATE) {
+                routines.update(old.copy(name = r.name, notes = r.notes))
+                routines.items(old.id).forEach { routines.deleteItem(it) } // set targets go with them
+                updated++
+                old.id
+            } else routines.insert(Routine(name = r.name, notes = r.notes, sortOrder = routines.nextSortOrder()))
+            ids[r.name] = rid
             r.exercises.forEachIndexed { i, pe ->
                 val next = r.exercises.getOrNull(i + 1)
                 val ex = ExerciseMatcher.match(pe.name, pe.equipment, library) ?: run {
@@ -103,7 +158,7 @@ class WorkoutRepository @Inject constructor(
                 count++
             }
         }
-        ImportResult(plan.size, count, created)
+        return ImportResult(plan.size - updated - unchanged, count, created, updated, unchanged, ids)
     }
 
     /** Which planned exercises would become new custom exercises (for the import preview). */

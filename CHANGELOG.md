@@ -3,6 +3,13 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.24 — Re-import updates instead of duplicating (#16)
+- Importing a routine or plan you already have (same name) updates it in place: same routine
+  and plan, workout history and plan marks kept, plan stays active.
+- The preview labels routines, plans and run workouts New / Update / Unchanged and lists what
+  changes; an unchanged file adds nothing. "Import as new copies" (or Copy per item) keeps the
+  old behaviour.
+
 ## 0.23 — Maintenance estimate and suggested targets (#14)
 - Progress → Maintenance & targets: estimated maintenance from your logged intake and weight
   trend over the last 4 weeks (with confidence), falling back to the formula estimate until

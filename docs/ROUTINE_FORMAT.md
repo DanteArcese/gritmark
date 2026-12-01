@@ -103,3 +103,13 @@ start a routine exercise the live workout fills weights in this order:
 
 `"75%1RM"` uses your best estimated 1RM for that exercise; without logged history it stays
 blank and the preview says so. Export writes weights in your units (`"225 lb"` or `"100 kg"`).
+
+## Importing again (updating)
+
+Importing a file with a routine whose name you already have (ignoring case and punctuation)
+**updates that routine in place**: same routine, so past workouts and plan sessions keep
+pointing at it; its exercises, set targets, supersets, progression and weights are replaced
+with the file's. The preview labels each routine **New**, **Update** (with what changes:
+exercises added or removed, sets, reps, rest, weight, progression, superset, order) or
+**Unchanged** (nothing is written). Choose **Import as new copies** on the preview, or **Copy**
+on one routine, to add a separate routine instead.

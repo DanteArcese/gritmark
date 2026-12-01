@@ -486,13 +486,27 @@ class PlanImportViewModel @Inject constructor(private val repo: PlanRepository, 
     val done = MutableStateFlow<String?>(null)
     init { if (text.value.isNotBlank()) preview() }
     fun setText(t: String) { text.value = t; parsed.value = null; done.value = null }
-    fun preview() { parsed.value = PlanTransfer.parse(text.value) }
+    val preview = MutableStateFlow<PlanRepository.Preview?>(null)
+    val mode = MutableStateFlow(dev.gritmark.workout.data.ImportMode.UPDATE)
+    val routineModes = MutableStateFlow<Map<String, dev.gritmark.workout.data.ImportMode>>(emptyMap())
+    fun setMode(m: dev.gritmark.workout.data.ImportMode) { mode.value = m; routineModes.value = emptyMap() }
+    fun setRoutineMode(name: String, m: dev.gritmark.workout.data.ImportMode) { routineModes.value = routineModes.value + (name to m) }
+    fun preview() = viewModelScope.launch {
+        val p = PlanTransfer.parse(text.value)
+        preview.value = p.plan?.let { repo.previewPlan(it) }
+        parsed.value = p
+    }
     fun import() = viewModelScope.launch {
         val d = parsed.value?.plan ?: return@launch
-        val r = repo.importPlan(d)
-        done.value = "Imported \"${d.name}\" with ${r.sessions} sessions" +
-            (if (r.newRoutines > 0) " and ${r.newRoutines} routine(s)" else "") + ". It's now your active plan." +
-            (if (r.unresolved.isEmpty()) "" else " No routine found for: ${r.unresolved.joinToString()} (edit those sessions to pick one).")
+        val r = repo.importPlan(d, mode.value, d.routines.associate { it.name to (routineModes.value[it.name] ?: mode.value) })
+        val routinesText = listOfNotNull(
+            r.newRoutines.takeIf { it > 0 }?.let { "$it new routine(s)" }, r.updatedRoutines.takeIf { it > 0 }?.let { "$it routine(s) updated" },
+        ).joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
+        done.value = when (r.status) {
+            dev.gritmark.workout.data.ImportStatus.UNCHANGED -> "\"${d.name}\" is already up to date$routinesText."
+            dev.gritmark.workout.data.ImportStatus.UPDATE -> "Updated \"${d.name}\"$routinesText. Done and skipped marks were kept for sessions that are still there."
+            dev.gritmark.workout.data.ImportStatus.NEW -> "Imported \"${d.name}\" with ${r.sessions} sessions$routinesText. It's now your active plan."
+        } + (if (r.unresolved.isEmpty()) "" else " No routine found for: ${r.unresolved.joinToString()} (edit those sessions to pick one).")
     }
 }
 
@@ -502,6 +516,9 @@ fun PlanImportScreen(nav: NavController, vm: PlanImportViewModel = hiltViewModel
     val text by vm.text.collectAsStateWithLifecycle()
     val parsed by vm.parsed.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    val routineModes by vm.routineModes.collectAsStateWithLifecycle()
+    vm.preview.collectAsStateWithLifecycle() // recompose when the preview arrives
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()?.let { vm.setText(it); vm.preview() }
@@ -522,9 +539,14 @@ fun PlanImportScreen(nav: NavController, vm: PlanImportViewModel = hiltViewModel
             val r = parsed
             if (r != null && done == null) {
                 if (r.problems.isNotEmpty()) item { SectionCard("Notes") { r.problems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) } } }
+                val pv = vm.preview.value
                 r.plan?.let { d ->
+                    if (pv != null && (pv.plan.status != dev.gritmark.workout.data.ImportStatus.NEW || pv.routines.any { it.status != dev.gritmark.workout.data.ImportStatus.NEW })) item {
+                        dev.gritmark.core.ui.components.ImportModeRow(mode) { vm.setMode(it) }
+                    }
                     item {
                         SectionCard(d.name) {
+                            pv?.let { dev.gritmark.core.ui.components.PreviewStatus(it.plan, mode) { m -> vm.setMode(m) } }
                             Text("${d.weeks} weeks from ${d.start.format(dayFmt)} · ${d.sessions.size} sessions · ${d.routines.size} routine(s) included")
                             d.sessions.filter { it.week == null }.sortedBy { it.weekday }.forEach {
                                 Text("${PlanTransfer.dayName(it.weekday)} · ${it.kind.title}: ${it.routine ?: it.title}", style = MaterialTheme.typography.bodyMedium)
@@ -533,7 +555,29 @@ fun PlanImportScreen(nav: NavController, vm: PlanImportViewModel = hiltViewModel
                             if (specific > 0) Text("+ $specific week-specific session(s)", style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    item { Button(onClick = vm::import, modifier = Modifier.fillMaxWidth()) { Text("Import and make active") } }
+                    if (pv != null && (pv.routines.isNotEmpty() || pv.runWorkouts.isNotEmpty())) item {
+                        SectionCard("Included routines and run workouts") {
+                            pv.routines.forEach { rp ->
+                                Text(rp.name, style = MaterialTheme.typography.titleSmall)
+                                dev.gritmark.core.ui.components.PreviewStatus(rp, routineModes[rp.name] ?: mode) { vm.setRoutineMode(rp.name, it) }
+                            }
+                            pv.runWorkouts.forEach { wp ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(wp.name, style = MaterialTheme.typography.titleSmall)
+                                    dev.gritmark.core.ui.components.StatusBadge(wp.status)
+                                }
+                            }
+                        }
+                    }
+                    val updating = pv != null && pv.plan.status != dev.gritmark.workout.data.ImportStatus.NEW && mode == dev.gritmark.workout.data.ImportMode.UPDATE
+                    val nothing = updating && pv!!.plan.status == dev.gritmark.workout.data.ImportStatus.UNCHANGED &&
+                        pv.routines.all { it.status == dev.gritmark.workout.data.ImportStatus.UNCHANGED && (routineModes[it.name] ?: mode) == dev.gritmark.workout.data.ImportMode.UPDATE } &&
+                        pv.runWorkouts.all { it.status == dev.gritmark.workout.data.ImportStatus.UNCHANGED }
+                    item {
+                        Button(onClick = vm::import, enabled = !nothing, modifier = Modifier.fillMaxWidth()) {
+                            Text(when { nothing -> "Already up to date"; updating -> "Update plan"; else -> "Import and make active" })
+                        }
+                    }
                 }
             }
             item { androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp)) }
