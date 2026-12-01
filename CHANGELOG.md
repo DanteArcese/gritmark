@@ -3,6 +3,11 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.24.1 — Keyboard fix (#17)
+- The rest timer bar (and any screen's bottom content: route name, measurement fields) now sits
+  just above the on-screen keyboard instead of under it; nothing moves when the keyboard is
+  closed.
+
 ## 0.24 — Re-import updates instead of duplicating (#16)
 - Importing a routine or plan you already have (same name) updates it in place: same routine
   and plan, workout history and plan marks kept, plan stays active.

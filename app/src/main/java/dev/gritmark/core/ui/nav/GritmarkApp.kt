@@ -1,6 +1,10 @@
 package dev.gritmark.core.ui.nav
 
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -95,7 +99,14 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = TodayRoute, modifier = Modifier.padding(padding)) {
+        // Edge-to-edge windows don't resize for the keyboard, so make room for it here: every
+        // screen ends just above the keyboard (its bottom bars too, e.g. the rest timer), the way
+        // adjustResize used to. The nav-bar part of the keyboard inset is already in [padding].
+        NavHost(
+            nav, startDestination = TodayRoute,
+            modifier = Modifier.padding(padding)
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.ime.exclude(androidx.compose.foundation.layout.WindowInsets.navigationBars)),
+        ) {
             val openSettings = { nav.navigate(SettingsRoute) }
             composable<TodayRoute> { TodayScreen(nav, openSettings) }
             composable<TrainRoute> { TrainScreen(nav, openSettings) }
