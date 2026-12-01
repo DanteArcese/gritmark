@@ -3,6 +3,16 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.22 — Treadmill and manual runs (#11)
+- Move → ⋮ → Add activity manually: type, date and time, moving time, distance, climb, notes and
+  an indoor flag; editable afterwards. Counts in totals, plans and the running goal (a race over
+  a standard distance also counts as a best effort).
+- Indoor (treadmill / trainer) recording: no location permission or GPS, a timer that follows a
+  structured workout with the same cues. Distance steps with a pace target become timed steps;
+  others end with Skip. At the end, enter the distance from the machine; pace is shown overall
+  and per step.
+- Health Connect exports indoor runs as treadmill running (and indoor rides as stationary biking).
+
 ## 0.21 — Warm-ups and plate calculator (#15)
 - Exercise menu → Add warm-ups: warm-up sets ramping to the first working set (default bar×10,
   40%×5, 60%×3, 80%×1), rounded to loadable plates; dumbbells and machines round to

@@ -64,13 +64,55 @@ class ActivityRepository @Inject constructor(
     suspend fun recording() = dao.recording()
     suspend fun efforts(id: Long) = dao.efforts(id)
 
-    suspend fun create(type: ActivityType, now: Long, plannedRouteId: Long? = null, workout: dev.gritmark.activity.workout.RunWorkoutDef? = null) =
+    suspend fun create(type: ActivityType, now: Long, plannedRouteId: Long? = null, workout: dev.gritmark.activity.workout.RunWorkoutDef? = null, indoor: Boolean = false) =
         dao.insert(Activity(
-            type = type, startedAt = now, plannedRouteId = plannedRouteId,
+            type = type, startedAt = now, plannedRouteId = plannedRouteId, indoor = indoor,
             title = workout?.name ?: defaultTitle(type, now),
             workoutJson = workout?.let(dev.gritmark.activity.workout.RunWorkoutCodec::encode),
         ))
     suspend fun setSkips(id: Long, skips: List<Double>) = dao.setSkips(id, skips.joinToString(","))
+    suspend fun setMovingSeconds(id: Long, s: Long) = dao.setMovingSeconds(id, s)
+
+    /** Ends an indoor recording with the distance read off the treadmill (#11). */
+    suspend fun finishIndoor(id: Long, distanceMeters: Double, elevationMeters: Double = 0.0, now: Long = System.currentTimeMillis()): Activity? {
+        val a = dao.get(id) ?: return null
+        if (a.movingSeconds <= 0) { dao.delete(a); return null }
+        val done = a.copy(
+            endedAt = now, distanceMeters = distanceMeters.coerceAtLeast(0.0), elevationGainMeters = elevationMeters.coerceAtLeast(0.0),
+            avgSpeedMps = if (a.movingSeconds > 0) distanceMeters / a.movingSeconds else 0.0,
+        )
+        dao.update(done)
+        health.writeActivity(done, emptyList(), version = now)
+        return done
+    }
+
+    /**
+     * Saves a typed-in (or edited untracked) activity (#11). Best efforts only come from GPS
+     * tracks, except a race / time trial whose distance is within 1% of a standard one.
+     */
+    suspend fun saveManual(a: Activity, now: Long = System.currentTimeMillis()): Long {
+        val fixed = a.copy(
+            source = if (a.source == ActivitySource.GRITMARK && !a.indoor) ActivitySource.MANUAL else a.source,
+            endedAt = a.startedAt + a.movingSeconds * 1000,
+            avgSpeedMps = if (a.movingSeconds > 0) a.distanceMeters / a.movingSeconds else 0.0,
+            title = a.title.ifBlank { defaultTitle(a.type, a.startedAt) },
+        )
+        val id = db.withTransaction {
+            val id = if (fixed.id > 0) { dao.update(fixed); fixed.id } else dao.insert(fixed)
+            dao.clearEfforts(id)
+            manualEffort(fixed)?.let { (d, s) -> dao.insertEfforts(listOf(BestEffort(id, d.name, s))) }
+            id
+        }
+        if (fixed.source != ActivitySource.HEALTH_CONNECT) health.writeActivity(fixed.copy(id = id), emptyList(), version = now)
+        return id
+    }
+
+    /** Effort for a time trial over a standard distance (±1%), scaled to the exact distance. */
+    fun manualEffort(a: Activity): Pair<BestEffortDistance, Double>? {
+        if (!a.isRace || a.distanceMeters <= 0 || a.movingSeconds <= 0) return null
+        val d = BestEffortDistance.entries.filter { a.type in it.forTypes }.firstOrNull { kotlin.math.abs(a.distanceMeters - it.meters) <= it.meters * 0.01 } ?: return null
+        return d to a.movingSeconds * d.meters / a.distanceMeters
+    }
     suspend fun addPoint(p: TrackPoint) = dao.insertPoint(p)
     suspend fun update(a: Activity) = dao.update(a)
 

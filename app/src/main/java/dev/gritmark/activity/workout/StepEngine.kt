@@ -52,6 +52,28 @@ object StepEngine {
         }
     })
 
+    /**
+     * Indoors there's no GPS distance: distance steps with a pace target become timed steps at
+     * the middle of that pace (noted on the step); without a pace they stay as distance and are
+     * ended with Skip. Run after [resolveDef] so zone paces are known.
+     */
+    fun forIndoor(def: RunWorkoutDef): RunWorkoutDef {
+        fun conv(s: RunStep.Single): RunStep.Single {
+            val m = s.length.meters ?: return s
+            val p = s.pace ?: return s.copy(note = listOf(s.note, "Tap Skip when done").filter { it.isNotBlank() }.joinToString(". "))
+            val fast = p.fast ?: return s
+            val secPerKm = (fast + (p.slow ?: fast)) / 2
+            val label = if (m >= 1000) "${dev.gritmark.core.units.Format.number(m / 1000, 2)} km" else "${m.toInt()} m"
+            return s.copy(length = StepLength(seconds = Math.round(m / 1000 * secPerKm).toDouble()), note = listOf(s.note, "≈ $label at target pace").filter { it.isNotBlank() }.joinToString(". "))
+        }
+        return def.copy(steps = def.steps.map { s ->
+            when (s) {
+                is RunStep.Single -> conv(s)
+                is RunStep.Repeat -> s.copy(steps = s.steps.map(::conv))
+            }
+        })
+    }
+
     private fun lengthOf(s: FlatStep) = s.length.seconds ?: s.length.meters ?: 0.0
     private fun measure(s: FlatStep, meters: Double, seconds: Double) = if (s.length.isTime) seconds else meters
 

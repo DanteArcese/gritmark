@@ -70,4 +70,13 @@ class MigrationTest {
             db.execSQL("INSERT INTO routine_set_targets (routineExerciseId, setIndex, repsMin, repsMax, amrap, weightKg, pct1Rm) VALUES (1, 0, 5, 5, 0, 100.0, NULL)")
         }
     }
+
+    @Test fun v11ToV12AddsIndoorFlag() {
+        helper.createDatabase("$dbName-11", 11).use { db ->
+            db.execSQL("INSERT INTO activities (id, type, startedAt, endedAt, movingSeconds, distanceMeters, elevationGainMeters, avgSpeedMps, maxSpeedMps, title, notes, source, isRace) VALUES (1, 'RUN', 1000, 2000, 600, 2000.0, 0.0, 3.3, 4.0, 'Run', '', 'GRITMARK', 0)")
+        }
+        helper.runMigrationsAndValidate("$dbName-11", 12, true).use { db ->
+            db.query("SELECT indoor FROM activities WHERE id = 1").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
 }

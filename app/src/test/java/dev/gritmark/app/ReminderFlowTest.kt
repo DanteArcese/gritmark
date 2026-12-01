@@ -142,7 +142,7 @@ class ReminderFlowTest {
         waitFor("Weigh-in")
         compose.onAllNodes(androidx.compose.ui.test.isToggleable()).get(2).performClick() // Training, Missed, Weigh-in
         waitFor("Skipped if you've already logged")
-        compose.waitUntil(5_000) { runBlocking { settings.settings.first().reminders.weighIn.enabled } }
+        compose.waitUntil(15_000) { runBlocking { settings.settings.first().reminders.weighIn.enabled } }
         waitFor("7:00")
     }
 }

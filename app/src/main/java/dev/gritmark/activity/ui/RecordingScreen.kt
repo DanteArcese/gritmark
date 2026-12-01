@@ -49,7 +49,10 @@ class RecordingViewModel @Inject constructor(private val recorder: RecordingCont
     fun pause() = recorder.pause()
     fun resume() = recorder.resume()
     fun skipStep() = recorder.skipStep()
-    fun finish(then: (Long?) -> Unit) = viewModelScope.launch { then(recorder.finish()) }
+    fun finish(distanceM: Double = 0.0, elevationM: Double = 0.0, then: (Long?) -> Unit) = viewModelScope.launch {
+        val id = recorder.finish(distanceM, elevationM)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then(id) }
+    }
     fun discard(then: () -> Unit) = viewModelScope.launch { recorder.discard(); then() }
 }
 
@@ -65,9 +68,11 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
     Scaffold(topBar = { BackTopBar(live?.type?.title ?: "Recording", { nav.popBackStack() }) }) { p ->
         if (live == null) { EmptyState("Not recording", "Start from the Move tab.", Modifier.padding(p)); return@Scaffold }
         Column(Modifier.fillMaxSize().padding(p)) {
-            RouteMap(live.route, Modifier.fillMaxWidth().weight(1f), follow = true, planned = live.planned)
+            if (live.indoor) androidx.compose.foundation.layout.Spacer(Modifier.weight(0.2f))
+            else RouteMap(live.route, Modifier.fillMaxWidth().weight(1f), follow = true, planned = live.planned)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val status = when {
+                    live.indoor -> if (live.status == RecordingStatus.PAUSED) "Paused · indoor" else "Recording indoors · no GPS"
                     live.status == RecordingStatus.PAUSED -> "Paused"
                     live.route.isEmpty() -> "Waiting for GPS… (${live.gpsAccuracy?.let { "±${it.toInt()} m" } ?: "no fix yet"})"
                     live.autoPaused -> "Auto-paused"
@@ -78,11 +83,12 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
                     Text("${live.plannedName ?: "Route"}: ${Format.distance(left, u)} to go", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                 }
                 live.workout?.let { WorkoutPanel(it, live.status == RecordingStatus.RECORDING, u, vm::skipStep) }
-                Row(Modifier.fillMaxWidth()) {
+                if (live.indoor) Row(Modifier.fillMaxWidth()) { BigStat("Time", Format.clock(live.movingSeconds), Modifier.weight(1f)) }
+                else Row(Modifier.fillMaxWidth()) {
                     BigStat("Time", Format.clock(live.movingSeconds), Modifier.weight(1f))
                     BigStat("Distance", Format.distance(live.distanceMeters, u), Modifier.weight(1f))
                 }
-                Row(Modifier.fillMaxWidth()) {
+                if (!live.indoor) Row(Modifier.fillMaxWidth()) {
                     BigStat(if (live.type.showsPace) "Current pace" else "Speed", paceOrSpeed(live.type, live.currentSpeedMps, u), Modifier.weight(1f))
                     BigStat(if (live.type.showsPace) "Avg pace" else "Avg speed", paceOrSpeed(live.type, live.averageSpeedMps, u), Modifier.weight(1f))
                     BigStat("Climb", Format.elevation(live.elevationGainMeters, u), Modifier.weight(0.7f))
@@ -102,7 +108,12 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
             }
         }
     }
-    if (confirmFinish) AlertDialog(
+    val indoorLive = live?.indoor == true
+    if (confirmFinish && indoorLive) IndoorFinishDialog(u, onDismiss = { confirmFinish = false }) { dist, climb ->
+        confirmFinish = false
+        vm.finish(dist, climb) { id -> nav.popBackStack(); if (id != null) nav.navigate(ActivityDetailRoute(id)) }
+    }
+    if (confirmFinish && !indoorLive) AlertDialog(
         onDismissRequest = { confirmFinish = false },
         title = { Text("Save activity?") },
         confirmButton = {
@@ -161,4 +172,33 @@ private fun WorkoutPanel(w: dev.gritmark.activity.record.WorkoutLive, recording:
             }
         }
     }
+}
+
+/** Indoor finish: the distance (and climb) shown on the treadmill, in the user's units. */
+@Composable
+private fun IndoorFinishDialog(u: dev.gritmark.core.units.UnitSystem, onDismiss: () -> Unit, onSave: (Double, Double) -> Unit) {
+    var dist by remember { mutableStateOf("") }
+    var climb by remember { mutableStateOf("") }
+    val d = dist.replace(',', '.').toDoubleOrNull()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Save indoor activity") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Enter what the treadmill (or bike) shows. Pace for the run and each workout step comes from it.", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.OutlinedTextField(dist, { dist = it }, singleLine = true, label = { Text("Distance (${dev.gritmark.core.units.Units.distanceUnit(u)})") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                androidx.compose.material3.OutlinedTextField(climb, { climb = it }, singleLine = true, label = { Text("Climb (${dev.gritmark.core.units.Units.elevationUnit(u)}, optional)") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = d != null && d > 0, onClick = {
+                val m = d!! * dev.gritmark.core.units.Units.metersPerDistanceUnit(u)
+                val c = climb.replace(',', '.').toDoubleOrNull()?.let { if (u == dev.gritmark.core.units.UnitSystem.METRIC) it else it / 3.28084 } ?: 0.0
+                onSave(m, c)
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

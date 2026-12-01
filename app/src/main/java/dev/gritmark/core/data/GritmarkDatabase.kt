@@ -62,7 +62,7 @@ import dev.gritmark.workout.data.WorkoutSet
         // Body measurements (v10)
         dev.gritmark.core.body.BodyMeasurement::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -76,6 +76,8 @@ import dev.gritmark.workout.data.WorkoutSet
         AutoMigration(from = 9, to = 10),
         // Target weights on routine exercises and set targets
         AutoMigration(from = 10, to = 11),
+        // Indoor / treadmill activities
+        AutoMigration(from = 11, to = 12),
     ],
 )
 @TypeConverters(Converters::class)

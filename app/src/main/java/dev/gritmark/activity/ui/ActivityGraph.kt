@@ -13,4 +13,5 @@ fun NavGraphBuilder.activityGraph(nav: NavController) {
     composable<dev.gritmark.activity.goal.RunningGoalRoute> { dev.gritmark.activity.goal.RunningGoalScreen(nav) }
     composable<RoutePlannerRoute> { RoutePlannerScreen(nav) }
     runWorkoutGraph(nav)
+    composable<ManualActivityRoute> { ManualActivityScreen(nav) }
 }

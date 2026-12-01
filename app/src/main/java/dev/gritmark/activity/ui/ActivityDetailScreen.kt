@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -96,9 +97,11 @@ class ActivityDetailViewModel @Inject constructor(
             pts.forEach { p -> if (p.segment != seg) { route += null; seg = p.segment }; route += p.lat to p.lon }
             val planned = a.plannedRouteId?.let { repo.route(it) }?.let { dev.gritmark.activity.track.RoutePlan.decode(it.points) }.orEmpty()
             val flat = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
+            // Indoors there's only the total distance: spread it evenly over the moving time.
+            val (ms, ts) = if (a.indoor) listOf(0.0, a.distanceMeters) to listOf(0.0, a.movingSeconds.toDouble())
+                else (listOf(0.0) + acc.points.map { it.distance }) to (listOf(0.0) + acc.points.map { it.movingMs / 1000.0 })
             val results = if (flat.isEmpty()) emptyList() else dev.gritmark.activity.workout.StepEngine.results(
-                flat, listOf(0.0) + acc.points.map { it.distance }, listOf(0.0) + acc.points.map { it.movingMs / 1000.0 },
-                dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips),
+                flat, ms, ts, dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips),
             )
             track.value = TrackDetail(route, TrackSeries.of(acc.points), repo.efforts(id), planned, results, flat.size)
         }
@@ -134,6 +137,9 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
                     context.startActivity(Intent.createChooser(send, "Export GPX"))
                 }
             }) { Icon(Icons.Filled.Share, "Export GPX") }
+            a?.takeIf { it.untracked && it.source != dev.gritmark.activity.data.ActivitySource.HEALTH_CONNECT }?.let { act ->
+                IconButton(onClick = { nav.navigate(ManualActivityRoute(act.id)) }) { Icon(Icons.Filled.Edit, "Edit activity") }
+            }
             IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete activity") }
         }
     }) { p ->
@@ -141,7 +147,8 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
         LazyColumn(Modifier.fillMaxSize().padding(p), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             track?.let { t -> if (t.route.isNotEmpty()) item { RouteMap(t.route, Modifier.fillMaxWidth().height(280.dp), planned = t.planned) } }
             item {
-                SectionCard("${Dates.dayYear(act.startedAt)} · ${Dates.time(act.startedAt)} · ${act.type.title}", Modifier.padding(horizontal = 16.dp)) {
+                val kind = when { act.indoor -> " · indoor"; act.source == dev.gritmark.activity.data.ActivitySource.MANUAL -> " · added by hand"; else -> "" }
+                SectionCard("${Dates.dayYear(act.startedAt)} · ${Dates.time(act.startedAt)} · ${act.type.title}$kind", Modifier.padding(horizontal = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         StatBlock("Distance", Format.distance(act.distanceMeters, u))
                         StatBlock("Moving time", Format.clock(act.movingSeconds))
@@ -182,7 +189,7 @@ fun ActivityDetailScreen(nav: NavController, vm: ActivityDetailViewModel = hiltV
                         .forEach { (d, secs) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(d.label); Text(Format.clock(secs.toLong())) } }
                 }
             }
-            if (act.source != dev.gritmark.activity.data.ActivitySource.GRITMARK) item {
+            if (act.source == dev.gritmark.activity.data.ActivitySource.HEALTH_CONNECT) item {
                 Text("Imported from Health Connect (no route).", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item { androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp)) }

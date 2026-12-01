@@ -170,7 +170,8 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
     }
 
     /** Writes a finished run/ride as an exercise session with its route, plus a distance record. */
-    suspend fun writeActivity(a: Activity, points: List<TrackPoint>) {
+    /** [version] must grow for Health Connect to replace an earlier copy (edits pass the edit time). */
+    suspend fun writeActivity(a: Activity, points: List<TrackPoint>, version: Long = a.endedAt ?: 0) {
         val end = a.endedAt ?: return
         if (!can(HealthPermission.getWritePermission(ExerciseSessionRecord::class))) return
         guarded("write activity") { c ->
@@ -191,8 +192,9 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
                 ExerciseSessionRecord(
                     startTime = start, startZoneOffset = zone.getOffset(start),
                     endTime = stop, endZoneOffset = zone.getOffset(stop),
-                    metadata = Metadata.activelyRecorded(PHONE, "activity-${a.id}", end),
-                    exerciseType = exerciseType(a.type),
+                    metadata = if (a.source == dev.gritmark.activity.data.ActivitySource.MANUAL) Metadata.manualEntry("activity-${a.id}", maxOf(version, end))
+                        else Metadata.activelyRecorded(PHONE, "activity-${a.id}", maxOf(version, end)),
+                    exerciseType = exerciseType(a.type, a.indoor),
                     title = a.title, notes = a.notes.ifBlank { null },
                     exerciseRoute = route,
                 )
@@ -202,7 +204,8 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
                     startTime = start, startZoneOffset = zone.getOffset(start),
                     endTime = stop, endZoneOffset = zone.getOffset(stop),
                     distance = Length.meters(a.distanceMeters),
-                    metadata = Metadata.activelyRecorded(PHONE, "activity-distance-${a.id}", end),
+                    metadata = if (a.source == dev.gritmark.activity.data.ActivitySource.MANUAL) Metadata.manualEntry("activity-distance-${a.id}", maxOf(version, end))
+                        else Metadata.activelyRecorded(PHONE, "activity-distance-${a.id}", maxOf(version, end)),
                 )
             }
             c.insertRecords(records)
@@ -243,9 +246,9 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    private fun exerciseType(t: ActivityType) = when (t) {
-        ActivityType.RUN -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
-        ActivityType.RIDE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+    private fun exerciseType(t: ActivityType, indoor: Boolean = false) = when (t) {
+        ActivityType.RUN -> if (indoor) ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL else ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+        ActivityType.RIDE -> if (indoor) ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY else ExerciseSessionRecord.EXERCISE_TYPE_BIKING
         ActivityType.WALK -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
         ActivityType.HIKE -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
     }

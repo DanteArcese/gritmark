@@ -78,7 +78,7 @@ class RunWorkoutFlowTest {
         compose.activity.onBackPressedDispatcher.onBackPressed()
 
         // The recorded run's detail lists each step with its pace.
-        waitFor("History")
+        waitFor("Workout: free run")
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
             .performScrollToNode(androidx.compose.ui.test.hasText("Track 3x400"))
         compose.onAllNodesWithText("Track 3x400").onFirst().performClick()
