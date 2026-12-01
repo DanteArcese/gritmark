@@ -132,6 +132,7 @@ fun TodayScreen(nav: NavController, onSettings: () -> Unit, vm: TodayViewModel =
             item { UpdateCard(vm, onSettings) }
             item { dev.gritmark.plan.ui.TodayPlanCard(nav) }
             item { dev.gritmark.activity.goal.RunningGoalCard(nav, showPrompt = false, withChart = false) }
+            item { dev.gritmark.progress.CheckInCard(onChangeGoal = onSettings, compact = true) }
             item { CrashCard(onReport = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute(fromCrash = true)) }) }
             activeWorkout?.let { w ->
                 item { Banner("${w.name} in progress", "Started ${Dates.time(w.startedAt)}", Icons.Filled.FitnessCenter) { nav.navigate(LiveWorkoutRoute) } }

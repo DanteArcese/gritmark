@@ -138,3 +138,17 @@ Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 | Activity + TrackPoints   | ExerciseSessionRecord + ExerciseRoute, DistanceRecord (`activity-<id>`); sessions from other apps are imported as Activities without a route |
 | DiaryEntry (per meal)    | NutritionRecord, one per meal per day (`nutrition-<date>-<MEAL>`) |
 | BodyWeightEntry          | WeightRecord (`weight-<id>`)     |
+
+## Energy balance (#14)
+- **Maintenance** (`progress/Maintenance.kt`): over the last 28 days (yesterday back),
+  `average intake − (weight-trend change in kg × 7700 kcal/kg ÷ days between the first and last
+  trend points)`. Needs ≥ 10 days with ≥ 800 kcal logged, ≥ 4 weigh-ins and a trend spanning
+  ≥ 10 days; confidence is high with ≥ 80% of days logged, 8+ weigh-ins and 3+ weeks.
+  Otherwise the formula estimate is shown: 24 kcal/kg/day + average logged exercise.
+- **Body goal** (settings, so it's in backups): lose / maintain / gain, a weekly rate in kg and
+  protein in g per kg. Suggested calories = maintenance ∓ rate × 7700 / 7 (rounded to 10);
+  protein = g/kg × trend weight (rounded to 5). Targets change only when the user taps Apply;
+  the suggestion is highlighted again after a week or when it's > 100 kcal off.
+- **Too fast**: losing more than 1 lb (0.454 kg) a week while maintaining or gaining, or on a
+  slow cut (≤ 1 lb/week) faster than 1.5× the planned rate.
+

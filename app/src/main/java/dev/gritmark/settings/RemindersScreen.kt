@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -100,7 +101,7 @@ fun RemindersScreen(onBack: () -> Unit, vm: RemindersViewModel = hiltViewModel()
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(row.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Switch(rem.enabled, { on ->
+                            Switch(rem.enabled, modifier = Modifier.testTag("reminder-${row.type.name}"), onCheckedChange = { on ->
                                 vm.set(row.type, (if (row.type == ReminderType.MISSED) r.missed else rem).copy(enabled = on))
                                 if (on && !canNotify() && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                             })

@@ -153,6 +153,7 @@ fun ProgressScreen(nav: androidx.navigation.NavController, onSettings: () -> Uni
                     }
                 }
             }
+            item { CheckInCard(onChangeGoal = onSettings) }
             item {
                 val ms by vm.measurements.collectAsStateWithLifecycle()
                 RecompCard(ms, weights, s) { nav.navigate(MeasurementsRoute) }
