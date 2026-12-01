@@ -31,6 +31,28 @@ class RunWorkoutRepository @Inject constructor(
         return if (id > 0) { dao.update(w); id } else dao.insert(w)
     }
 
+    /** New / Update / Unchanged per workout, for the import previews (#16). */
+    suspend fun preview(defs: List<RunWorkoutDef>): List<dev.gritmark.workout.data.ItemPreview> {
+        val existing = dao.all().associateBy { it.name.lowercase() }
+        return defs.map { d ->
+            val old = existing[d.name.lowercase()]?.def()
+            val status = when {
+                old == null -> dev.gritmark.workout.data.ImportStatus.NEW
+                old.copy(name = d.name) == d -> dev.gritmark.workout.data.ImportStatus.UNCHANGED
+                else -> dev.gritmark.workout.data.ImportStatus.UPDATE
+            }
+            val changes = if (status == dev.gritmark.workout.data.ImportStatus.UPDATE && old != null) buildList {
+                val a = StepEngine.flatten(old); val b = StepEngine.flatten(d)
+                if (a.size != b.size) add("${a.size} → ${b.size} steps")
+                else if (a.map { it.length } != b.map { it.length }) add("step lengths")
+                if (a.map { it.pace } != b.map { it.pace }) add("pace targets")
+                if (old.notes != d.notes) add("notes")
+                if (isEmpty()) add("steps")
+            } else emptyList()
+            dev.gritmark.workout.data.ItemPreview(d.name, status, changes)
+        }
+    }
+
     /** Adds every parsed workout; same-named ones are replaced. Returns how many were saved. */
     suspend fun import(defs: List<RunWorkoutDef>): Int {
         val existing = dao.all().associateBy { it.name.lowercase() }

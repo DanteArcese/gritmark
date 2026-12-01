@@ -15,6 +15,7 @@ interface PlanDao {
     @Query("SELECT * FROM training_plans WHERE active = 1 LIMIT 1") fun observeActive(): Flow<TrainingPlan?>
     @Query("SELECT * FROM training_plans WHERE id = :id") fun observePlan(id: Long): Flow<TrainingPlan?>
     @Query("SELECT * FROM training_plans WHERE id = :id") suspend fun plan(id: Long): TrainingPlan?
+    @Query("SELECT * FROM training_plans") suspend fun plans(): List<TrainingPlan>
     @Insert suspend fun insertPlan(p: TrainingPlan): Long
     @Update suspend fun updatePlan(p: TrainingPlan)
     @Delete suspend fun deletePlan(p: TrainingPlan)

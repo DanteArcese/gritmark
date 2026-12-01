@@ -61,6 +61,13 @@ class RoutineImportViewModel @Inject constructor(
     val unmatched = MutableStateFlow<Set<String>>(emptySet())
     val done = MutableStateFlow<String?>(null)
     val checking = MutableStateFlow(false)
+    val previews = MutableStateFlow<Map<String, dev.gritmark.workout.data.ItemPreview>>(emptyMap())
+    val mode = MutableStateFlow(dev.gritmark.workout.data.ImportMode.UPDATE)
+    /** Per-routine overrides of [mode]. */
+    val modes = MutableStateFlow<Map<String, dev.gritmark.workout.data.ImportMode>>(emptyMap())
+    fun setMode(m: dev.gritmark.workout.data.ImportMode) { mode.value = m; modes.value = emptyMap() }
+    fun setMode(name: String, m: dev.gritmark.workout.data.ImportMode) { modes.value = modes.value + (name to m) }
+    fun modeOf(name: String) = modes.value[name] ?: mode.value
 
     init { if (text.value.isNotBlank()) preview() }
 
@@ -70,15 +77,19 @@ class RoutineImportViewModel @Inject constructor(
         checking.value = true
         val r = RoutineTransfer.parse(text.value)
         unmatched.value = repo.unmatchedExercises(r.routines) // before showing, so flags appear with the list
+        previews.value = repo.previewRoutines(r.routines).associateBy { it.name }
         parsed.value = r
         checking.value = false
     }
 
     fun import() = viewModelScope.launch {
         val r = parsed.value ?: return@launch
-        val res = repo.importRoutines(r.routines)
-        done.value = "Imported ${res.routines} routine(s) with ${res.exercises} exercises." +
-            if (res.newExercises.isEmpty()) "" else " New custom exercises: ${res.newExercises.joinToString()}."
+        val res = repo.importRoutines(r.routines, r.routines.associate { it.name to modeOf(it.name) })
+        done.value = listOfNotNull(
+            res.routines.takeIf { it > 0 }?.let { "Added $it routine(s)." },
+            res.updated.takeIf { it > 0 }?.let { "Updated $it." },
+            res.unchanged.takeIf { it > 0 }?.let { "$it unchanged." },
+        ).joinToString(" ") + if (res.newExercises.isEmpty()) "" else " New custom exercises: ${res.newExercises.joinToString()}."
     }
 }
 
@@ -91,6 +102,9 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
     val done by vm.done.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
     val imperial by vm.imperial.collectAsStateWithLifecycle()
+    val previews by vm.previews.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    val modes by vm.modes.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()?.let { vm.setText(it); vm.preview() }
@@ -122,8 +136,12 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
             val r = parsed
             if (r != null && done == null) {
                 if (r.problems.isNotEmpty()) item { SectionCard("Notes") { r.problems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) } } }
+                if (previews.values.any { it.status != dev.gritmark.workout.data.ImportStatus.NEW }) item {
+                    dev.gritmark.core.ui.components.ImportModeRow(mode) { vm.setMode(it) }
+                }
                 items(r.routines) { routine ->
                     SectionCard(routine.name) {
+                        dev.gritmark.core.ui.components.PreviewStatus(previews[routine.name], modes[routine.name] ?: mode) { vm.setMode(routine.name, it) }
                         if (routine.notes.isNotBlank()) Text(routine.notes, style = MaterialTheme.typography.bodySmall)
                         routine.exercises.forEach { e ->
                             val reps = if (e.repsMin == e.repsMax) "${e.repsMin}" else "${e.repsMin}–${e.repsMax}"
@@ -137,7 +155,10 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
                     }
                 }
                 if (r.routines.isNotEmpty()) item {
-                    Button(onClick = { vm.import() }, modifier = Modifier.fillMaxWidth()) { Text("Import ${r.routines.size} routine(s)") }
+                    val work = r.routines.count { (modes[it.name] ?: mode) == dev.gritmark.workout.data.ImportMode.COPY || previews[it.name]?.status != dev.gritmark.workout.data.ImportStatus.UNCHANGED }
+                    Button(onClick = { vm.import() }, enabled = work > 0, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (work == 0) "Nothing to change" else "Import ${r.routines.size} routine(s)")
+                    }
                 }
             }
             item { androidx.compose.foundation.layout.Spacer(Modifier.padding(16.dp)) }

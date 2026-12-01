@@ -31,6 +31,13 @@ object TargetWeights {
         else -> null
     }
 
+    /** "100 kg" (via [show]) or "75%1RM"; null when there's no weight. */
+    fun describe(kg: Double?, pct1Rm: Double?, show: (Double) -> String): String? = when {
+        kg != null -> show(kg)
+        pct1Rm != null -> "${num(pct1Rm * 100, 1)}%1RM"
+        else -> null
+    }
+
     /** " @ 225 lb" / " @ 225 lb / 75%1RM" for summaries; empty when there are no starting weights. */
     fun summary(exerciseKg: Double?, exercisePct: Double?, perSet: List<SetTarget>, imperial: Boolean): String {
         val sets = perSet.mapNotNull { format(it.weightKg, it.pct1Rm, imperial) }

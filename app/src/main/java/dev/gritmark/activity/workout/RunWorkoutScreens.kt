@@ -317,9 +317,14 @@ class RunWorkoutImportViewModel @Inject constructor(private val repo: RunWorkout
     val text = MutableStateFlow(inbox.text.value.orEmpty().also { inbox.text.value = null })
     val parsed = MutableStateFlow<RunWorkoutTransfer.Parsed?>(null)
     val done = MutableStateFlow<String?>(null)
+    val previews = MutableStateFlow<Map<String, dev.gritmark.workout.data.ItemPreview>>(emptyMap())
     init { if (text.value.isNotBlank()) preview() }
     fun setText(t: String) { text.value = t; parsed.value = null; done.value = null }
-    fun preview() { parsed.value = RunWorkoutTransfer.parse(text.value) }
+    fun preview() = viewModelScope.launch {
+        val p = RunWorkoutTransfer.parse(text.value)
+        previews.value = repo.preview(p.workouts).associateBy { it.name }
+        parsed.value = p
+    }
     fun import() = viewModelScope.launch {
         val defs = parsed.value?.workouts.orEmpty()
         if (defs.isEmpty()) return@launch
@@ -334,6 +339,7 @@ fun RunWorkoutImportScreen(nav: NavController, vm: RunWorkoutImportViewModel = h
     val text by vm.text.collectAsStateWithLifecycle()
     val parsed by vm.parsed.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
+    val previews by vm.previews.collectAsStateWithLifecycle()
     val s by settingsVm.settings.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -355,7 +361,15 @@ fun RunWorkoutImportScreen(nav: NavController, vm: RunWorkoutImportViewModel = h
             val r = parsed
             if (r != null && done == null) {
                 if (r.problems.isNotEmpty()) item { SectionCard("Notes") { r.problems.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) } } }
-                items(r.workouts) { d -> SectionCard(d.name) { Text(WorkoutText.summary(d, s.unitSystem), style = MaterialTheme.typography.bodyMedium) } }
+                items(r.workouts) { d ->
+                    SectionCard(d.name) {
+                        previews[d.name]?.let { p ->
+                            dev.gritmark.core.ui.components.StatusBadge(p.status)
+                            p.changes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        }
+                        Text(WorkoutText.summary(d, s.unitSystem), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 if (r.workouts.isNotEmpty()) item {
                     Button(onClick = vm::import, modifier = Modifier.fillMaxWidth()) { Text("Import ${r.workouts.size} workout${if (r.workouts.size == 1) "" else "s"}") }
                 }
