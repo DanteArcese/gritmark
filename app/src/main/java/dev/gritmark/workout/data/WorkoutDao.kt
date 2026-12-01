@@ -145,6 +145,10 @@ interface WorkoutDao {
     @Insert suspend fun insertExercise(e: WorkoutExercise): Long
     @Update suspend fun updateExercise(e: WorkoutExercise)
     @Delete suspend fun deleteExercise(e: WorkoutExercise)
+    @Query("SELECT * FROM workout_exercises WHERE id = :id") suspend fun workoutExercise(id: Long): WorkoutExercise?
+    @Query("UPDATE workout_exercises SET sortOrder = sortOrder + 1 WHERE workoutId = :workoutId AND sortOrder > :after")
+    suspend fun shiftExercisesAfter(workoutId: Long, after: Int)
+    @Query("UPDATE workout_sets SET workoutExerciseId = :to WHERE id IN (:ids)") suspend fun moveSets(ids: List<Long>, to: Long)
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM workout_exercises WHERE workoutId = :workoutId")
     suspend fun nextExerciseOrder(workoutId: Long): Int
 

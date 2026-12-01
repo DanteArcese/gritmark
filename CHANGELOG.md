@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.20 — Swap an exercise (#12)
+- Live workout → exercise menu → Swap exercise: stand-ins with the same movement and muscle are
+  listed first (leg press → hack squat, pull-up → lat pulldown), or search the library.
+- The swap keeps the slot: order, superset, rest, set count and rep targets. Weights come from
+  the new exercise's history (through the routine's progression rule). Sets already done stay
+  with the original exercise.
+- "Also change it in the routine" makes the swap permanent.
+
 ## 0.19 — Starting weights in routines and plans (#10)
 - Routine exercises and individual sets can carry a starting weight (kg, lb, or % of estimated
   1RM). The first session of a new program pre-fills them; after that, progression takes over.

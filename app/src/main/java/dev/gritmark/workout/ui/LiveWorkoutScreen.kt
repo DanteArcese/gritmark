@@ -127,7 +127,8 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
                 // In a superset, rest only after the last exercise of the run.
                 val next = blocks.getOrNull(i + 1)?.takeIf { block.item.supersetWithNext }
                 val inSuperset = next != null || blocks.getOrNull(i - 1)?.item?.supersetWithNext == true
-                ExerciseBlock(block, previous[block.exercise.id].orEmpty(), settings.unitSystem, vm, supersetNext = next?.exercise?.name, inSuperset = inSuperset)
+                ExerciseBlock(block, previous[block.exercise.id].orEmpty(), settings.unitSystem, vm, supersetNext = next?.exercise?.name, inSuperset = inSuperset,
+                    onSwap = { nav.navigate(SwapExerciseRoute(block.item.id)) })
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,7 +183,7 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
 @Composable
 private fun ExerciseBlock(
     block: WorkoutExerciseWithSets, previous: List<WorkoutSet>, units: UnitSystem, vm: LiveWorkoutViewModel,
-    supersetNext: String? = null, inSuperset: Boolean = false,
+    supersetNext: String? = null, inSuperset: Boolean = false, onSwap: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     var editRest by remember { mutableStateOf(false) }
@@ -198,6 +199,7 @@ private fun ExerciseBlock(
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text("Notes") }, onClick = { showNotes = true; menu = false })
                         DropdownMenuItem({ Text("Rest: ${block.item.restSeconds}s") }, onClick = { editRest = true; menu = false })
+                        DropdownMenuItem({ Text("Swap exercise") }, onClick = { menu = false; onSwap() })
                         DropdownMenuItem({ Text("Remove exercise") }, onClick = { vm.removeExercise(block.item); menu = false })
                     }
                 }
