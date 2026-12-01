@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.21 — Warm-ups and plate calculator (#15)
+- Exercise menu → Add warm-ups: warm-up sets ramping to the first working set (default bar×10,
+  40%×5, 60%×3, 80%×1), rounded to loadable plates; dumbbells and machines round to
+  2.5 kg / 5 lb. Running it again replaces warm-ups not yet done. Warm-ups never count for
+  records or volume.
+- Set menu → Plates for this set (barbell lifts): plates per side, or the closest loadable weight.
+- Settings → Barbell: bar weight, the plates you have, and the warm-up ramp.
+
 ## 0.20 — Swap an exercise (#12)
 - Live workout → exercise menu → Swap exercise: stand-ins with the same movement and muscle are
   listed first (leg press → hack squat, pull-up → lat pulldown), or search the library.

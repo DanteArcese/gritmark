@@ -243,6 +243,36 @@ class WorkoutRepository @Inject constructor(
         if (updateRoutine && routineItem != null) routines.updateItems(listOf(routineItem.item.copy(exerciseId = newEx.id)))
     }
 
+    /**
+     * Inserts warm-up sets ramping to the first working set (#15), replacing warm-ups not yet done.
+     * Barbell lifts round to loadable plates and start with the empty bar; others round to
+     * 2.5 kg / 5 lb. Returns how many were added (0 when the working weight is still 0).
+     */
+    suspend fun addWarmups(weId: Long): Int = db.withTransaction {
+        val we = workouts.workoutExercise(weId) ?: return@withTransaction 0
+        val ex = exercises.get(we.exerciseId) ?: return@withTransaction 0
+        val s = settings.settings.first()
+        val imperial = s.unitSystem == UnitSystem.IMPERIAL
+        workouts.sets(weId).filter { it.isWarmup && it.completedAt == null }.forEach { workouts.deleteSet(it) }
+        val sets = workouts.sets(weId).sortedBy { it.setIndex }
+        val work = sets.firstOrNull { !it.isWarmup }?.weightKg ?: 0.0
+        val barbell = ex.equipment == "Barbell"
+        val ramp = BarbellMath.warmups(
+            work, s.barbell.warmups, if (barbell) s.barbell.bar(imperial) else null, s.barbell.plates(imperial),
+            if (imperial) 5 * Progression.LB else 2.5,
+        )
+        if (ramp.isEmpty()) return@withTransaction 0
+        // Order: warm-ups already done, the new ramp, then the working sets.
+        val doneWarm = sets.filter { it.isWarmup }
+        val working = sets.filter { !it.isWarmup }
+        doneWarm.forEachIndexed { i, set -> workouts.updateSet(set.copy(setIndex = i)) }
+        working.forEachIndexed { i, set -> workouts.updateSet(set.copy(setIndex = doneWarm.size + ramp.size + i)) }
+        workouts.insertSets(ramp.mapIndexed { i, (kg, reps) ->
+            WorkoutSet(workoutExerciseId = weId, setIndex = doneWarm.size + i, weightKg = kg, reps = reps, isWarmup = true)
+        })
+        ramp.size
+    }
+
     /** Puts last time's weights back (ignore the suggestion). */
     suspend fun useLastWeights(we: WorkoutExercise) = db.withTransaction {
         val prev = we.previousWeights.split(",").map { it.toDoubleOrNull() }

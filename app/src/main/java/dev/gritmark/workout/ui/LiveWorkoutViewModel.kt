@@ -68,6 +68,7 @@ class LiveWorkoutViewModel @Inject constructor(
     fun applyDeload(we: WorkoutExercise) = viewModelScope.launch { repo.applyDeload(we) }
     fun deleteSet(s: WorkoutSet) = viewModelScope.launch { repo.deleteSet(s) }
     fun addSet(we: WorkoutExercise) = viewModelScope.launch { repo.addSet(we) }
+    fun addWarmups(we: WorkoutExercise, then: (Int) -> Unit) = viewModelScope.launch { val n = repo.addWarmups(we.id); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then(n) } }
     fun removeExercise(we: WorkoutExercise) = viewModelScope.launch { repo.removeWorkoutExercise(we) }
     fun rename(full: WorkoutFull, name: String) = viewModelScope.launch { repo.setWorkoutName(full.workout.id, name) }
     fun setNotes(full: WorkoutFull, notes: String) = viewModelScope.launch { repo.setWorkoutNotes(full.workout.id, notes) }

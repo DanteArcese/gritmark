@@ -35,6 +35,8 @@ data class UserSettings(
     val spokenSplits: Boolean = false,
     /** Height in meters (0 = not set) and sex ("M", "F" or ""), for the Navy body-fat estimate. */
     val heightM: Double = 0.0,
+    /** Bar weight, plates and warm-up scheme (JSON); defaults follow the unit system. */
+    val barbell: dev.gritmark.workout.data.BarbellSetup = dev.gritmark.workout.data.BarbellSetup(),
     val sex: String = "",
     /** Reminder settings (JSON, see core/remind/Reminders.kt); all off by default. */
     val reminders: dev.gritmark.core.remind.Reminders = dev.gritmark.core.remind.Reminders(),
@@ -63,6 +65,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val REMINDERS = stringPreferencesKey("reminders")
         val HEIGHT = androidx.datastore.preferences.core.doublePreferencesKey("height_m")
         val SEX = stringPreferencesKey("sex")
+        val BARBELL = stringPreferencesKey("barbell")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val GOAL_DISTANCE = stringPreferencesKey("goal_distance")
         val GOAL_SECONDS = longPreferencesKey("goal_seconds")
@@ -82,6 +85,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             reminders = dev.gritmark.core.remind.Reminders.decode(p[Keys.REMINDERS]),
             heightM = p[Keys.HEIGHT] ?: 0.0,
             sex = p[Keys.SEX] ?: "",
+            barbell = dev.gritmark.workout.data.BarbellSetup.decode(p[Keys.BARBELL]),
             lastUpdateCheck = p[Keys.LAST_UPDATE_CHECK] ?: 0,
             goalDistance = p[Keys.GOAL_DISTANCE] ?: "",
             goalSeconds = p[Keys.GOAL_SECONDS] ?: 0,
@@ -97,6 +101,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
     suspend fun setVoiceCues(v: Boolean) = store.edit { it[Keys.VOICE_CUES] = v }
     suspend fun setSpokenSplits(v: Boolean) = store.edit { it[Keys.SPOKEN_SPLITS] = v }
+    suspend fun setBarbell(b: dev.gritmark.workout.data.BarbellSetup) = store.edit { it[Keys.BARBELL] = dev.gritmark.workout.data.BarbellSetup.encode(b) }
     suspend fun setBody(heightM: Double, sex: String) = store.edit { it[Keys.HEIGHT] = heightM; it[Keys.SEX] = sex }
     suspend fun setReminders(r: dev.gritmark.core.remind.Reminders) = store.edit { it[Keys.REMINDERS] = dev.gritmark.core.remind.Reminders.encode(r) }
     suspend fun setLastUpdateCheck(v: Long) = store.edit { it[Keys.LAST_UPDATE_CHECK] = v }

@@ -186,6 +186,7 @@ private fun ExerciseBlock(
     supersetNext: String? = null, inSuperset: Boolean = false, onSwap: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var editRest by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(block.item.notes.isNotBlank()) }
     val prevWork = previous.filter { !it.isWarmup }
@@ -200,6 +201,12 @@ private fun ExerciseBlock(
                         DropdownMenuItem({ Text("Notes") }, onClick = { showNotes = true; menu = false })
                         DropdownMenuItem({ Text("Rest: ${block.item.restSeconds}s") }, onClick = { editRest = true; menu = false })
                         DropdownMenuItem({ Text("Swap exercise") }, onClick = { menu = false; onSwap() })
+                        DropdownMenuItem({ Text("Add warm-ups") }, onClick = {
+                            menu = false
+                            vm.addWarmups(block.item) { n ->
+                                if (n == 0) android.widget.Toast.makeText(context, "Enter the first working set's weight first", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        })
                         DropdownMenuItem({ Text("Remove exercise") }, onClick = { vm.removeExercise(block.item); menu = false })
                     }
                 }
@@ -230,7 +237,7 @@ private fun ExerciseBlock(
             block.sets.forEach { s ->
                 val label = if (s.isWarmup) "W" else (++workNo).toString()
                 val prev = if (s.isWarmup) null else prevWork.getOrNull(workNo - 1)
-                SetRow(s, label, prev, units, if (supersetNext != null) 0 else block.item.restSeconds, vm)
+                SetRow(s, label, prev, units, if (supersetNext != null) 0 else block.item.restSeconds, vm, barbell = block.exercise.equipment == "Barbell")
             }
             TextButton(onClick = { vm.addSet(block.item) }) { Icon(Icons.Filled.Add, null); Text("Add set") }
         }
@@ -245,9 +252,10 @@ private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String,
     Text(text, Modifier.weight(weight), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitSystem, restSeconds: Int, vm: LiveWorkoutViewModel) {
+private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitSystem, restSeconds: Int, vm: LiveWorkoutViewModel, barbell: Boolean = false) {
     val done = s.completedAt != null
     var menu by remember { mutableStateOf(false) }
+    var plates by remember { mutableStateOf(false) }
     var weightText by remember(s.id) { mutableStateOf(if (s.weightKg == 0.0) "" else Format.number(Units.weightFromKg(s.weightKg, units), 2)) }
     var repsText by remember(s.id) { mutableStateOf(if (s.reps == 0) "" else s.reps.toString()) }
     var rpeText by remember(s.id) { mutableStateOf(s.rpe?.let { Format.number(it) } ?: "") }
@@ -266,6 +274,7 @@ private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitS
             )
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(if (s.isWarmup) "Mark as working set" else "Mark as warm-up") }, onClick = { vm.setWarmup(s, !s.isWarmup); menu = false })
+                if (barbell) DropdownMenuItem({ Text("Plates for this set") }, onClick = { plates = true; menu = false })
                 DropdownMenuItem({ Text("Delete set") }, onClick = { vm.deleteSet(s); menu = false })
             }
         }
@@ -293,6 +302,10 @@ private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitS
             rpeText = t
             val v = t.replace(',', '.').toDoubleOrNull()
             if (t.isEmpty() || (v != null && v in 1.0..10.0)) vm.setRpe(s, v)
+        }
+        if (plates) {
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            PlateDialog(s.weightKg, settings.barbell, units) { plates = false }
         }
         Box(Modifier.weight(0.8f), contentAlignment = Alignment.Center) {
             FilledIconToggleButton(checked = done, onCheckedChange = { vm.toggleDone(s, restSeconds) }) {
@@ -409,4 +422,35 @@ private fun WhenCard(w: WorkoutFull, vm: LiveWorkoutViewModel) {
             dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
         )
     }
+}
+
+/** Plates per side for a barbell weight, using the bar and plates from Settings (#15). */
+@Composable
+fun PlateDialog(weightKg: Double, setup: dev.gritmark.workout.data.BarbellSetup, units: UnitSystem, onDismiss: () -> Unit) {
+    val imperial = units == UnitSystem.IMPERIAL
+    var text by remember { mutableStateOf(if (weightKg > 0) Format.number(Units.weightFromKg(weightKg, units), 2) else "") }
+    val kg = text.replace(',', '.').toDoubleOrNull()?.let { Units.weightToKg(it, units) }
+    val bar = setup.bar(imperial)
+    fun w(x: Double) = Format.weight(x, units)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Plates") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(text, { text = it }, label = { Text("Total (${Units.weightUnit(units)})") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                if (kg != null) {
+                    val load = dev.gritmark.workout.data.BarbellMath.plates(kg, bar, setup.plates(imperial))
+                    Text("Bar ${w(bar)}", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (load.perSide.isEmpty()) "No plates" else "Each side: " + load.perSide.joinToString(" + ") { Format.number(Units.weightFromKg(it, units), 2) } + " ${Units.weightUnit(units)}",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (!load.exact) Text("Closest you can load: ${w(load.totalKg)}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Bar and plates are set in Settings → Barbell.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
