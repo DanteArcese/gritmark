@@ -73,7 +73,7 @@ class RoutineExerciseEditViewModel @Inject constructor(
     val itemId = handle.toRoute<RoutineExerciseEditRoute>().itemId
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     suspend fun load(): RoutineExerciseWithExercise = repo.observeRoutineItem(itemId).filterNotNull().first()
-    fun save(row: RoutineExerciseWithExercise, perSet: List<SetTarget>, simple: Triple<Int, Int, Int>, rest: Int, rule: ProgressionRule, incrementKg: Double?, superset: Boolean, then: () -> Unit) =
+    fun save(row: RoutineExerciseWithExercise, perSet: List<SetTarget>, simple: Triple<Int, Int, Int>, rest: Int, rule: ProgressionRule, incrementKg: Double?, superset: Boolean, weight: dev.gritmark.workout.data.TargetWeight?, then: () -> Unit) =
         viewModelScope.launch {
             val (sets, min, max) = simple
             repo.saveRoutineItem(
@@ -81,6 +81,7 @@ class RoutineExerciseEditViewModel @Inject constructor(
                     targetSets = if (perSet.isEmpty()) sets else perSet.size,
                     targetRepsMin = perSet.firstOrNull()?.repsMin ?: min, targetRepsMax = perSet.firstOrNull()?.repsMax ?: max,
                     restSeconds = rest, progression = rule, incrementKg = incrementKg, supersetWithNext = superset,
+                    targetWeightKg = weight?.kg, targetPct1Rm = weight?.pct1Rm,
                 ),
                 perSet,
             )
@@ -89,7 +90,9 @@ class RoutineExerciseEditViewModel @Inject constructor(
 }
 
 /** Editable copy of one set target (text fields). */
-private class SetRowState(t: SetTarget) {
+private class SetRowState(t: SetTarget, private val imperial: Boolean) {
+    var weight by mutableStateOf(dev.gritmark.workout.data.TargetWeights.editText(t.weightKg, t.pct1Rm, imperial))
+    val weightOk get() = weight.isBlank() || dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial) != null
     var min by mutableStateOf(t.repsMin.toString())
     var max by mutableStateOf(t.repsMax.toString())
     var rpe by mutableStateOf(when { t.rpeMax == null -> ""; t.rpeMin != null && t.rpeMin != t.rpeMax -> "${n(t.rpeMin)}-${n(t.rpeMax)}"; else -> n(t.rpeMax) })
@@ -99,7 +102,9 @@ private class SetRowState(t: SetTarget) {
         val a = min.toIntOrNull() ?: return null
         val b = (max.toIntOrNull() ?: a).coerceAtLeast(a)
         val r = Regex("\\d+(\\.\\d+)?").findAll(rpe).map { it.value.toDouble() }.toList()
-        return SetTarget(a, b, r.minOrNull(), r.maxOrNull(), amrap, pct.replace(',', '.').toDoubleOrNull()?.div(100)?.takeIf { it in 0.3..1.2 })
+        if (!weightOk) return null
+        val w = dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial)
+        return SetTarget(a, b, r.minOrNull(), r.maxOrNull(), amrap, pct.replace(',', '.').toDoubleOrNull()?.div(100)?.takeIf { it in 0.3..1.2 }, w?.kg, w?.pct1Rm)
     }
     companion object { fun n(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString() }
 }
@@ -112,7 +117,10 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
     LaunchedEffect(Unit) { row = vm.load() }
     val r = row ?: return
     val u = settings.unitSystem
-    val rows = remember(r) { mutableStateListOf<SetRowState>().apply { r.setTargets.sortedBy { it.setIndex }.forEach { add(SetRowState(it.toTarget())) } } }
+    val imperial = u == UnitSystem.IMPERIAL
+    var weight by remember(r) { mutableStateOf(dev.gritmark.workout.data.TargetWeights.editText(r.item.targetWeightKg, r.item.targetPct1Rm, imperial)) }
+    val weightOk = weight.isBlank() || dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial) != null
+    val rows = remember(r) { mutableStateListOf<SetRowState>().apply { r.setTargets.sortedBy { it.setIndex }.forEach { add(SetRowState(it.toTarget(), imperial)) } } }
     var perSet by remember(r) { mutableStateOf(r.setTargets.isNotEmpty()) }
     var sets by remember(r) { mutableStateOf(r.item.targetSets.toString()) }
     var min by remember(r) { mutableStateOf(r.item.targetRepsMin.toString()) }
@@ -130,7 +138,7 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
                 FilterChip(!perSet, { perSet = false }, { Text("Same for every set") })
                 FilterChip(perSet, {
                     perSet = true
-                    if (rows.isEmpty()) repeat(sets.toIntOrNull()?.coerceIn(1, 10) ?: 3) { rows.add(SetRowState(SetTarget(min.toIntOrNull() ?: 8, max.toIntOrNull() ?: 12))) }
+                    if (rows.isEmpty()) repeat(sets.toIntOrNull()?.coerceIn(1, 10) ?: 3) { rows.add(SetRowState(SetTarget(min.toIntOrNull() ?: 8, max.toIntOrNull() ?: 12), imperial)) }
                 }, { Text("Per set") })
             }
             if (!perSet) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,9 +148,9 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
             } else {
                 AssistChip(onClick = {
                     rows.clear()
-                    rows.add(SetRowState(SetTarget(5, 5, 8.0, 9.0)))
-                    rows.add(SetRowState(SetTarget(8, 8, percentOfFirst = 0.875)))
-                    rows.add(SetRowState(SetTarget(8, 8, amrap = true, percentOfFirst = 0.875)))
+                    rows.add(SetRowState(SetTarget(5, 5, 8.0, 9.0), imperial))
+                    rows.add(SetRowState(SetTarget(8, 8, percentOfFirst = 0.875), imperial))
+                    rows.add(SetRowState(SetTarget(8, 8, amrap = true, percentOfFirst = 0.875), imperial))
                     rule = ProgressionRule.TOP_SET
                 }, label = { Text("Preset: top set + 2 back-offs (last AMRAP)") })
                 rows.forEachIndexed { i, st ->
@@ -159,12 +167,22 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
                                 SmallField("RPE", st.rpe, Modifier.weight(1.2f)) { st.rpe = it }
                                 if (i > 0) SmallField("% of set 1", st.pct, Modifier.weight(1.4f)) { st.pct = it }
                             }
+                            OutlinedTextField(
+                                st.weight, { st.weight = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                label = { Text("Weight (${Units.weightUnit(u)} or % of 1RM)") }, isError = !st.weightOk,
+                                placeholder = { Text(if (i == 0) "blank = exercise weight" else "blank = % of set 1 or exercise weight") },
+                            )
                         }
                     }
                 }
-                TextButton(onClick = { rows.add(SetRowState(rows.lastOrNull()?.toTarget() ?: SetTarget(8, 12))) }) { Text("Add set") }
+                TextButton(onClick = { rows.add(SetRowState(rows.lastOrNull()?.toTarget()?.copy(weightKg = null, pct1Rm = null) ?: SetTarget(8, 12), imperial)) }) { Text("Add set") }
                 Text("RPE is effort out of 10 (RIR 1–2 ≈ RPE 8–9). Back-offs at a % of set 1 follow the top set's weight.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            OutlinedTextField(
+                weight, { weight = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), isError = !weightOk,
+                label = { Text("Starting weight (${Units.weightUnit(u)}, or e.g. 75%)") },
+                supportingText = { Text("Used the first time, before there's history to progress from. 75% means 75% of your estimated 1RM.") },
+            )
             IntField("Rest between sets (seconds)", rest, Modifier.fillMaxWidth()) { rest = it }
 
             Text("Progression", style = MaterialTheme.typography.titleSmall)
@@ -194,12 +212,13 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
             }
             val targets = rows.mapNotNull { it.toTarget() }
             val ok = (if (perSet) targets.size == rows.size && targets.isNotEmpty() else (sets.toIntOrNull() ?: 0) in 1..20 && (min.toIntOrNull() ?: 0) >= 1 && (max.toIntOrNull() ?: 0) >= (min.toIntOrNull() ?: 99)) &&
-                (rest.toIntOrNull() ?: -1) in 0..900
+                (rest.toIntOrNull() ?: -1) in 0..900 && weightOk
             Button(enabled = ok, onClick = {
                 vm.save(
                     r, if (perSet) targets else emptyList(),
                     Triple(sets.toIntOrNull() ?: 3, min.toIntOrNull() ?: 8, max.toIntOrNull() ?: 12), rest.toInt(), rule,
                     increment.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { Units.weightToKg(it, u) }, superset,
+                    dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial),
                 ) { nav.popBackStack() }
             }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
         }

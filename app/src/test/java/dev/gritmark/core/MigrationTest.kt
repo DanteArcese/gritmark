@@ -56,4 +56,18 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM body_weight").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
         }
     }
+
+    @Test fun v10ToV11AddsTargetWeights() {
+        helper.createDatabase("$dbName-10", 10).use { db ->
+            db.execSQL("INSERT INTO routines (id, name, notes, sortOrder) VALUES (1, 'A', '', 0)")
+            db.execSQL("INSERT INTO exercises (id, name, primaryMuscle, secondaryMuscles, equipment, isCustom, archived) VALUES (1, 'Squat', 'Quads', '', 'Barbell', 0, 0)")
+            db.execSQL("INSERT INTO routine_exercises (id, routineId, exerciseId, sortOrder, targetSets, targetRepsMin, targetRepsMax, restSeconds, supersetWithNext, progression) VALUES (1, 1, 1, 0, 3, 5, 5, 180, 0, 'NONE')")
+        }
+        helper.runMigrationsAndValidate("$dbName-10", 11, true).use { db ->
+            db.query("SELECT targetWeightKg, targetPct1Rm FROM routine_exercises WHERE id = 1").use { c ->
+                c.moveToFirst(); assertEquals(true, c.isNull(0)); assertEquals(true, c.isNull(1))
+            }
+            db.execSQL("INSERT INTO routine_set_targets (routineExerciseId, setIndex, repsMin, repsMax, amrap, weightKg, pct1Rm) VALUES (1, 0, 5, 5, 0, 100.0, NULL)")
+        }
+    }
 }

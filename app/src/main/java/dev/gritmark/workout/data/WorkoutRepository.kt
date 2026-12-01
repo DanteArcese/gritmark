@@ -59,7 +59,7 @@ class WorkoutRepository @Inject constructor(
         routines.updateItems(listOf(i))
         routines.clearSetTargets(i.id)
         routines.insertSetTargets(perSet.mapIndexed { idx, t ->
-            RoutineSetTarget(routineExerciseId = i.id, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst)
+            RoutineSetTarget(routineExerciseId = i.id, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst, weightKg = t.weightKg, pct1Rm = t.pct1Rm)
         })
     }
     suspend fun removeRoutineItem(i: RoutineExercise) = db.withTransaction {
@@ -95,9 +95,10 @@ class WorkoutRepository @Inject constructor(
                     targetRepsMin = pe.repsMin, targetRepsMax = pe.repsMax, restSeconds = pe.restSeconds,
                     supersetWithNext = pe.superset != null && next?.superset == pe.superset,
                     progression = pe.progression, incrementKg = pe.incrementKg,
+                    targetWeightKg = pe.weight?.kg, targetPct1Rm = pe.weight?.pct1Rm,
                 ))
                 if (pe.perSet.isNotEmpty()) routines.insertSetTargets(pe.perSet.mapIndexed { idx, t ->
-                    RoutineSetTarget(routineExerciseId = itemId, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst)
+                    RoutineSetTarget(routineExerciseId = itemId, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst, weightKg = t.weightKg, pct1Rm = t.pct1Rm)
                 })
                 count++
             }
@@ -114,7 +115,8 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun exportRoutines(): String {
         val all = routines.observeAll().first()
-        return RoutineTransfer.export(all.map { it to routines.itemsFull(it.id) })
+        val imperial = settings.settings.first().unitSystem == UnitSystem.IMPERIAL
+        return RoutineTransfer.export(all.map { it to routines.itemsFull(it.id) }, imperial)
     }
 
     // Workouts
@@ -147,8 +149,15 @@ class WorkoutRepository @Inject constructor(
         val last = workouts.lastSets(item.exercise.id).filter { !it.isWarmup }.map { DoneSet(it.weightKg, it.reps, it.rpe) }
         val increment = item.item.incrementKg ?: Progression.defaultIncrementKg(item.exercise, imperial)
         val step = if (imperial) 5 * Progression.LB else 2.5
-        val suggestion = Progression.suggest(item.item.progression, targets, last, increment, step) { Format.weight(it, units) }
-        val sessions = PersonalRecordCalculator.sessions(workouts.observeExerciseHistory(item.exercise.id).first())
+        val history = workouts.observeExerciseHistory(item.exercise.id).first()
+        // Priority: progression from last time > the routine's starting weights > 0.
+        val suggestion = if (last.isEmpty() && Progression.hasStartWeights(targets, item.item.targetWeightKg, item.item.targetPct1Rm)) {
+            val e1Rm = PersonalRecordCalculator.compute(history).best1Rm?.first
+            val sets = Progression.firstSession(targets, item.item.targetWeightKg, item.item.targetPct1Rm, e1Rm, step)
+            val missing1Rm = e1Rm == null && (item.item.targetPct1Rm != null || targets.any { it.pct1Rm != null })
+            Suggestion(sets, if (missing1Rm) "Starting weights from the routine; % of 1RM needs a logged set first" else "Starting weights from the routine", false)
+        } else Progression.suggest(item.item.progression, targets, last, increment, step) { Format.weight(it, units) }
+        val sessions = PersonalRecordCalculator.sessions(history)
         val stalled = item.item.progression != ProgressionRule.NONE && Progression.shouldDeload(sessions.map { it.best1RmKg })
         val weId = workouts.insertExercise(
             WorkoutExercise(

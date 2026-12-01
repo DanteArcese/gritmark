@@ -33,6 +33,7 @@ class PlanRepository @Inject constructor(
     private val workouts: WorkoutRepository,
     private val activities: ActivityRepository,
     private val runWorkouts: dev.gritmark.activity.workout.RunWorkoutRepository,
+    private val settings: dev.gritmark.core.settings.SettingsRepository,
 ) {
     private val dao = db.planDao()
 
@@ -119,6 +120,7 @@ class PlanRepository @Inject constructor(
         val used = sessions.mapNotNull { it.routineId }.distinct().mapNotNull { routines[it] }
         val routineJson = used.map { it to workouts.routineItemsFull(it.id) }
         val runs = runWorkouts.all().mapNotNull { w -> w.def()?.let { w.id to it } }.toMap()
-        return PlanTransfer.export(plan, sessions, routines.mapValues { it.value.name }, routineJson, runs)
+        val imperial = settings.settings.first().unitSystem == dev.gritmark.core.units.UnitSystem.IMPERIAL
+        return PlanTransfer.export(plan, sessions, routines.mapValues { it.value.name }, routineJson, runs, imperial)
     }
 }

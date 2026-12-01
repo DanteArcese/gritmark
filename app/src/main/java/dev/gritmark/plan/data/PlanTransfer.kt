@@ -106,8 +106,9 @@ object PlanTransfer {
     fun export(
         plan: TrainingPlan, sessions: List<PlanSession>, routineNames: Map<Long, String>, routines: List<Pair<Routine, List<RoutineExerciseWithExercise>>>,
         runWorkouts: Map<Long, dev.gritmark.activity.workout.RunWorkoutDef> = emptyMap(),
+        imperial: Boolean = false,
     ): String {
-        val routineDoc = json.parseToJsonElement(RoutineTransfer.export(routines)) as JsonObject
+        val routineDoc = json.parseToJsonElement(RoutineTransfer.export(routines, imperial)) as JsonObject
         return pretty.encodeToString(JsonElement.serializer(), buildJsonObject {
             put("gritmark", "plan")
             put("version", 1)

@@ -58,7 +58,7 @@ class PlanTransferTest {
         val workouts = WorkoutRepository(db, hc, settings)
         val acts = ActivityRepository(db, hc)
         val runs = dev.gritmark.activity.workout.RunWorkoutRepository(db, acts, settings)
-        val repo = PlanRepository(db, workouts, acts, runs)
+        val repo = PlanRepository(db, workouts, acts, runs, settings)
         val res = repo.importPlan(PlanTransfer.parse(example).plan!!)
         assertTrue(res.unresolved.toString(), res.unresolved.isEmpty())
         assertEquals(3, res.newRoutines)

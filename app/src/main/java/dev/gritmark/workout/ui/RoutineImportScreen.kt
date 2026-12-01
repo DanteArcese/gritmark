@@ -33,6 +33,9 @@ import dev.gritmark.workout.data.ParseResult
 import dev.gritmark.workout.data.RoutineTransfer
 import dev.gritmark.workout.data.WorkoutRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
@@ -50,7 +53,9 @@ class SharedTextInbox @Inject constructor() {
 class RoutineImportViewModel @Inject constructor(
     private val repo: WorkoutRepository,
     inbox: SharedTextInbox,
+    settings: dev.gritmark.core.settings.SettingsRepository,
 ) : ViewModel() {
+    val imperial = settings.settings.map { it.unitSystem == dev.gritmark.core.units.UnitSystem.IMPERIAL }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val text = MutableStateFlow(inbox.text.value.orEmpty().also { inbox.text.value = null })
     val parsed = MutableStateFlow<ParseResult?>(null)
     val unmatched = MutableStateFlow<Set<String>>(emptySet())
@@ -85,6 +90,7 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
     val unmatched by vm.unmatched.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
+    val imperial by vm.imperial.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()?.let { vm.setText(it); vm.preview() }
@@ -123,7 +129,7 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
                             val reps = if (e.repsMin == e.repsMax) "${e.repsMin}" else "${e.repsMin}–${e.repsMax}"
                             val isNew = e.name in unmatched
                             Text(
-                                "${e.name} · ${e.sets} × $reps · ${e.restSeconds}s" + if (isNew) "  (new custom exercise)" else "",
+                                "${e.name} · ${e.sets} × $reps${dev.gritmark.workout.data.TargetWeights.summary(e.weight?.kg, e.weight?.pct1Rm, e.perSet, imperial)} · ${e.restSeconds}s" + if (isNew) "  (new custom exercise)" else "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (isNew) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                             )

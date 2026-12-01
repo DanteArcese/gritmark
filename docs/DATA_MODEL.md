@@ -16,6 +16,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 8 | activities.isRace (race / time trial flag) |
 | 9 | run_workouts; activities.workoutJson, activities.workoutSkips |
 | 10 | body_measurements |
+| 11 | routine_exercises.targetWeightKg / targetPct1Rm; routine_set_targets.weightKg / pct1Rm |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -63,6 +64,11 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   See `workout/data/StrengthMath.kt`.
 - Exercises are seeded from `SeedExercises.kt` on first use (~107 entries). Health Connect
   records use `clientRecordId = "workout-<id>"` so re-writes update instead of duplicating.
+
+- Starting weights (v11): `RoutineExercise.targetWeightKg` / `targetPct1Rm` (all sets without
+  their own) and `RoutineSetTarget.weightKg` / `pct1Rm` (one set). Used only when the exercise
+  has no history yet (`Progression.firstSession`); % of 1RM uses the best estimated 1RM, and
+  % of set 1 back-offs follow set 1's starting weight.
 
 ## Activities (run / bike)
 - **Activity**: id, type (RUN, RIDE, WALK, HIKE), startedAt, endedAt? (null = recording now),

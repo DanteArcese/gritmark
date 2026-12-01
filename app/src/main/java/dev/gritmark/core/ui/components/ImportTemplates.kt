@@ -28,7 +28,7 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
               "name": "Upper A",
               "notes": "Heavy day",
               "exercises": [
-                { "name": "Bench Press", "sets": 4, "reps": "5-8", "rest": "3:00", "progression": "double", "increment": "2.5 kg" },
+                { "name": "Bench Press", "sets": 4, "reps": "5-8", "weight": "185 lb", "rest": "3:00", "progression": "double", "increment": "5 lb" },
                 { "name": "Barbell Row", "sets": 4, "reps": "6-10", "rest": 120 },
                 { "name": "Dumbbell Curl", "sets": 3, "reps": "10-12", "superset": "A" },
                 { "name": "Triceps Pushdown", "sets": 3, "reps": "10-12", "superset": "A" }
@@ -38,8 +38,8 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
               "name": "Lower A",
               "exercises": [
                 { "name": "Back Squat", "rest": "3 min", "progression": "top set",
-                  "sets": [ { "reps": 5, "rir": "1-2" }, { "reps": 8, "percent": 87.5 }, { "reps": "8+", "percent": 87.5 } ] },
-                { "name": "Romanian Deadlift", "sets": 3, "reps": "8-10", "rest": 120 }
+                  "sets": [ { "reps": 5, "rir": "1-2", "weight": "225 lb" }, { "reps": 8, "percent": 87.5 }, { "reps": "8+", "percent": 87.5 } ] },
+                { "name": "Romanian Deadlift", "sets": 3, "reps": "8-10", "weight": "70%1RM", "rest": 120 }
               ]
             }
           ]
@@ -50,7 +50,9 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
             "Romanian Deadlift, Lat Pulldown), \"sets\" (a number, or a list of per-set targets with \"reps\", optional " +
             "\"rir\" or \"rpe\", \"percent\" of the first set, \"8+\" for AMRAP), \"reps\" like \"6-8\", \"rest\" " +
             "(seconds or \"m:ss\"), and optionally \"progression\" (\"double\" or \"top set\"), \"increment\" (\"2.5 kg\" " +
-            "or \"5 lb\") and \"superset\" (the same letter on exercises done back to back).",
+            "or \"5 lb\"), \"superset\" (the same letter on exercises done back to back) and, when you know them, " +
+            "starting weights: \"weight\" on the exercise (all sets) or on a set, as kg (100), \"225 lb\" or \"75%1RM\"; back-offs " +
+            "with \"percent\" follow set 1's weight.",
     ),
     PLAN(
         "a training plan",
@@ -68,8 +70,8 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
             { "day": "Sat", "type": "run", "title": "Long run", "description": "45-60 min easy" }
           ],
           "routines": [
-            { "name": "Upper A", "exercises": [ { "name": "Bench Press", "sets": 3, "reps": "6-8", "rest": 150 } ] },
-            { "name": "Lower A", "exercises": [ { "name": "Back Squat", "sets": 3, "reps": "5-8", "rest": "3:00" } ] }
+            { "name": "Upper A", "exercises": [ { "name": "Bench Press", "sets": 3, "reps": "6-8", "weight": "80 kg", "rest": 150 } ] },
+            { "name": "Lower A", "exercises": [ { "name": "Back Squat", "sets": 3, "reps": "5-8", "weight": "75%1RM", "rest": "3:00" } ] }
           ],
           "runWorkouts": [
             { "name": "6 x 400", "steps": [
@@ -85,7 +87,8 @@ enum class ImportTemplate(val what: String, val example: String, private val ins
             "\"routine\" for lifts, \"title\" and \"description\" for runs, optional \"workout\" naming a structured " +
             "run, and \"week\" or \"weeks\" (a list or \"1-4\") when it only applies to certain weeks; a week-specific " +
             "session replaces that day's every-week session of the same type. Define the lifting routines in " +
-            "\"routines\" (name, exercises with name, sets, reps like \"6-8\", rest in seconds) and structured runs in " +
+            "\"routines\" (name, exercises with name, sets, reps like \"6-8\", rest in seconds, and \"weight\" as kg, \"225 lb\" " +
+            "or \"75%1RM\" when you know it) and structured runs in " +
             "\"runWorkouts\" (name and steps; a step has type warmup/work/recovery/cooldown, \"time\" or \"distance\", " +
             "optional \"pace\"; {\"repeat\": N, \"steps\": [...]} for intervals).",
     ),

@@ -3,6 +3,14 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.19 — Starting weights in routines and plans (#10)
+- Routine exercises and individual sets can carry a starting weight (kg, lb, or % of estimated
+  1RM). The first session of a new program pre-fills them; after that, progression takes over.
+  Back-offs at a % of set 1 follow it.
+- Routine and plan JSON: `"weight": 100`, `"225 lb"`, `"75%1RM"` on an exercise or a set; the
+  preview shows them and flags any it can't read; export writes them in your units. The copyable
+  templates and AI prompts ask for weights.
+
 ## 0.18 — Edit finished workouts (#13)
 - Workout detail → Edit opens the workout editor: weights, reps, RPE, warm-ups, sets, exercises,
   notes, name, date, start time and length. Records, charts, "previous" numbers, progression
