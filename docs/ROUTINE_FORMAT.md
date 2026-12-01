@@ -47,6 +47,7 @@ screen. You'll see a preview before anything is saved.
 | `exercises[].name` | yes | Matched to the exercise library by name (case, hyphens and plurals don't matter; "Barbell Bench Press" finds "Bench Press"). Unknown names become custom exercises. |
 | `exercises[].sets` | no | Default 3 |
 | `exercises[].reps` | no | `8`, `"8"`, `"6-8"`; default 8–12 |
+| `exercises[].weight` | no | Starting weight for every set without its own: kg (`100`, `"100 kg"`), `"225 lb"`, or `"75%1RM"` (of your estimated 1RM, needs logged history). Used only before there's history to progress from |
 | `exercises[].rest` | no | Seconds (`90`), `"90s"`, `"1:30"` or `"2 min"`; default 90 s |
 | `exercises[].muscle` | no | Only used when creating a custom exercise: Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Full body |
 | `exercises[].equipment` | no | Barbell, Dumbbell, Machine, Cable, Bodyweight, Kettlebell, Band, Other. Also picks the right variant ("Dumbbell" → Dumbbell Row). |
@@ -72,7 +73,7 @@ screen. You'll see a preview before anything is saved.
 
 | Field | Notes |
 |---|---|
-| `sets` as a list | One entry per set: `reps` (`5`, `"6-8"`, `"8+"` = AMRAP), `rpe` (`"8-9"`) or `rir` (`"1-2"` ≈ RPE 8–9), `amrap` (true), `percent` of set 1 for back-offs (`87.5`) |
+| `sets` as a list | One entry per set: `reps` (`5`, `"6-8"`, `"8+"` = AMRAP), `rpe` (`"8-9"`) or `rir` (`"1-2"` ≈ RPE 8–9), `amrap` (true), `percent` of set 1 for back-offs (`87.5`), `weight` for this set (same forms as above) |
 | `progression` | `"double"` (add weight once every set reaches the top of its range), `"top set"` (add weight when set 1 hits its reps at or under its RPE, or an AMRAP beats its target by 3+; back-offs follow their percent), or `"none"` |
 | `increment` | Weight jump: a number in kg, or `"5 lb"` / `"2.5 kg"`. Default +5 kg / 10 lb for lower-body lifts, +2.5 kg / 5 lb otherwise |
 | `superset` | Consecutive exercises with the same label are done back-to-back; the rest timer runs after the last one |
@@ -89,3 +90,16 @@ name string, and JSON wrapped in a ```` ```json ```` code block with text around
 > exercise has `"name"`, `"sets"`, `"reps"` (like "6-8") and `"rest"` (seconds). Use common
 > exercise names (e.g. "Bench Press", "Back Squat", "Romanian Deadlift", "Lat Pulldown").
 > Reply with only the JSON in a code block. My program: …
+
+## Starting weights
+
+`weight` makes the first session of a new program start at real numbers instead of 0. When you
+start a routine exercise the live workout fills weights in this order:
+
+1. the **progression suggestion** from last time (once there's history),
+2. otherwise the routine's **starting weights**: a set's own `weight`, else its `percent` of
+   set 1 (rounded to loadable plates), else the exercise's `weight`,
+3. otherwise 0.
+
+`"75%1RM"` uses your best estimated 1RM for that exercise; without logged history it stays
+blank and the preview says so. Export writes weights in your units (`"225 lb"` or `"100 kg"`).

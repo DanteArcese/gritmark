@@ -49,6 +49,9 @@ data class RoutineExercise(
     @ColumnInfo(defaultValue = "NONE") val progression: ProgressionRule = ProgressionRule.NONE,
     /** Weight jump in kg; null = default for the lift (lower/upper body) in the user's units. */
     val incrementKg: Double? = null,
+    /** Starting weight for every set without its own (v11), in kg, or as a fraction of estimated 1RM. */
+    val targetWeightKg: Double? = null,
+    val targetPct1Rm: Double? = null,
 )
 
 /** Optional per-set targets for a routine exercise; when absent, sets × rep range applies (v7). */
@@ -67,8 +70,11 @@ data class RoutineSetTarget(
     val rpeMax: Double? = null,
     val amrap: Boolean = false,
     val percentOfFirst: Double? = null,
+    /** This set's starting weight (v11): kg, or a fraction of estimated 1RM. */
+    val weightKg: Double? = null,
+    val pct1Rm: Double? = null,
 ) {
-    fun toTarget() = SetTarget(repsMin, repsMax, rpeMin, rpeMax, amrap, percentOfFirst)
+    fun toTarget() = SetTarget(repsMin, repsMax, rpeMin, rpeMax, amrap, percentOfFirst, weightKg, pct1Rm)
 }
 
 /** A workout with [endedAt] == null is the one in progress (at most one). */

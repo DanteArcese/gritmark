@@ -44,12 +44,14 @@ import dev.gritmark.workout.data.Routine
 import dev.gritmark.workout.data.RoutineExercise
 import dev.gritmark.workout.data.WorkoutRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class RoutineEditViewModel @Inject constructor(private val repo: WorkoutRepository, handle: SavedStateHandle) : ViewModel() {
+class RoutineEditViewModel @Inject constructor(private val repo: WorkoutRepository, handle: SavedStateHandle, settings: dev.gritmark.core.settings.SettingsRepository) : ViewModel() {
+    val imperial = settings.settings.map { it.unitSystem == dev.gritmark.core.units.UnitSystem.IMPERIAL }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val id = handle.toRoute<RoutineEditRoute>().id
     val routine = repo.observeRoutine(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val items = repo.observeRoutineItems(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -100,7 +102,9 @@ fun RoutineEditScreen(nav: NavController, vm: RoutineEditViewModel = hiltViewMod
                             val i = row.item
                             val reps = if (i.targetRepsMin == i.targetRepsMax) "${i.targetRepsMin}" else "${i.targetRepsMin}–${i.targetRepsMax}"
                             val scheme = if (row.setTargets.isNotEmpty()) row.targets.joinToString(" / ") { it.label } else "${i.targetSets} × $reps"
-                            Text("$scheme · rest ${i.restSeconds}s", style = MaterialTheme.typography.bodyMedium)
+                            val imperial by vm.imperial.collectAsStateWithLifecycle()
+                            val w = dev.gritmark.workout.data.TargetWeights.summary(i.targetWeightKg, i.targetPct1Rm, row.targets, imperial)
+                            Text("$scheme$w · rest ${i.restSeconds}s", style = MaterialTheme.typography.bodyMedium)
                             if (i.progression != dev.gritmark.workout.data.ProgressionRule.NONE) Text(i.progression.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                             if (i.supersetWithNext && idx < items.lastIndex) Text("Superset with ${items[idx + 1].exercise.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }

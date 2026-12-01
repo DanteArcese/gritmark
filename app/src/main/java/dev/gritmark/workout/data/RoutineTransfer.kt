@@ -26,6 +26,8 @@ data class PlannedExercise(
     val incrementKg: Double? = null,
     /** Consecutive exercises with the same label form a superset. */
     val superset: String? = null,
+    /** Starting weight for sets without their own (kg or fraction of 1RM). */
+    val weight: TargetWeight? = null,
 )
 
 data class ParseResult(val routines: List<PlannedRoutine>, val problems: List<String>)
@@ -70,6 +72,7 @@ object RoutineTransfer {
         val name = o.str("name")?.trim().orEmpty()
         if (name.isBlank()) { problems += "$where has no name; skipped."; return null }
         val (min, max) = reps(o.str("reps")) ?: (8 to 12).also { if (o["reps"] != null) problems += "$where: couldn't read reps \"${o.str("reps")}\", using 8–12." }
+        val weight = weightOf(o, where, problems)
         val perSet = (o["sets"] as? JsonArray)?.mapIndexedNotNull { i, el -> setTarget(el, min, max, "$where, set ${i + 1}", problems) }.orEmpty()
         val progression = when (o.str("progression")?.lowercase()?.replace(Regex("[^a-z]"), "")) {
             null, "", "none", "same" -> ProgressionRule.NONE
@@ -88,7 +91,14 @@ object RoutineTransfer {
             progression = progression,
             incrementKg = o.str("increment")?.let(::weightKg),
             superset = o.str("superset")?.trim()?.takeIf { it.isNotEmpty() && it != "false" },
+            weight = weight,
         )
+    }
+
+    /** "weight" (or "load"), with a problem noted when it can't be read. */
+    private fun weightOf(o: JsonObject, where: String, problems: MutableList<String>): TargetWeight? {
+        val raw = o.str("weight") ?: o.str("load") ?: return null
+        return TargetWeights.parse(raw) ?: null.also { problems += "$where: couldn't read weight \"$raw\" (use e.g. 100, \"225 lb\" or \"75%1RM\"); left blank." }
     }
 
     /** A set: 5 | "6-8" | {"reps": "5", "rpe": "8-9" | "rir": "1-2", "amrap": true, "percent": 87.5}. */
@@ -104,7 +114,8 @@ object RoutineTransfer {
         val rir = o.str("rir")?.let(::range)?.let { (a, b) -> Progression.rirToRpe(a, b) }
         val pct = (o.str("percent") ?: o.str("pct"))?.removeSuffix("%")?.trim()?.toDoubleOrNull()?.let { if (it > 1.5) it / 100 else it }
         if (o["rpe"] != null && rpe == null) problems += "$where: couldn't read rpe \"${o.str("rpe")}\"."
-        return SetTarget(mn, mx, (rpe ?: rir)?.first, (rpe ?: rir)?.second, amrap, pct?.takeIf { it in 0.3..1.2 })
+        val w = weightOf(o, where, problems)
+        return SetTarget(mn, mx, (rpe ?: rir)?.first, (rpe ?: rir)?.second, amrap, pct?.takeIf { it in 0.3..1.2 }, w?.kg, w?.pct1Rm)
     }
 
     /** "8-9" → 8.0 to 9.0; "8" → 8.0 to 8.0. */
@@ -147,7 +158,8 @@ object RoutineTransfer {
         return if (end > start) src.substring(start, end + 1) else src.substring(start) // truncated: let the parser say so
     }
 
-    fun export(routines: List<Pair<Routine, List<RoutineExerciseWithExercise>>>): String = pretty.encodeToString(
+    /** Weights are written in the user's units ([imperial] → "225 lb"), which import reads back. */
+    fun export(routines: List<Pair<Routine, List<RoutineExerciseWithExercise>>>, imperial: Boolean = false): String = pretty.encodeToString(
         JsonElement.serializer(),
         buildJsonObject {
             put("gritmark", "routines")
@@ -174,9 +186,11 @@ object RoutineTransfer {
                                                 if (t.rpeMax != null) put("rpe", if (t.rpeMin != null && t.rpeMin != t.rpeMax) "${num(t.rpeMin)}-${num(t.rpeMax)}" else num(t.rpeMax))
                                                 if (t.amrap) put("amrap", true)
                                                 t.percentOfFirst?.let { put("percent", Math.round(it * 1000) / 10.0) }
+                                                TargetWeights.format(t.weightKg, t.pct1Rm, imperial)?.let { put("weight", it) }
                                             })
                                         }
                                     })
+                                    TargetWeights.format(i.targetWeightKg, i.targetPct1Rm, imperial)?.let { put("weight", it) }
                                     put("rest", i.restSeconds)
                                     if (i.progression != ProgressionRule.NONE) put("progression", if (i.progression == ProgressionRule.DOUBLE) "double" else "top_set")
                                     i.incrementKg?.let { put("increment", Math.round(it * 1000) / 1000.0) }

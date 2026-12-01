@@ -19,6 +19,9 @@ data class SetTarget(
     val rpeMax: Double? = null,
     val amrap: Boolean = false,
     val percentOfFirst: Double? = null,
+    /** Starting weight when there's no history yet: kg, or a fraction of estimated 1RM. */
+    val weightKg: Double? = null,
+    val pct1Rm: Double? = null,
 ) {
     val label: String get() = buildString {
         append(if (repsMin == repsMax) "$repsMin" else "$repsMin–$repsMax")
@@ -122,6 +125,29 @@ object Progression {
             }
         }
     }
+
+    /**
+     * Weights for the first time a routine exercise is done (no history to progress from).
+     * Per set: its own weight, else its % of 1RM, else its % of set 1 (rounded to [unitStepKg]),
+     * else the exercise's weight or % of 1RM, else 0. % of 1RM needs [e1RmKg] and is rounded.
+     */
+    fun firstSession(targets: List<SetTarget>, exerciseKg: Double?, exercisePct1Rm: Double?, e1RmKg: Double?, unitStepKg: Double): List<Pair<Double, Int>> {
+        fun ofMax(p: Double?) = if (p != null && e1RmKg != null && e1RmKg > 0) roundTo(e1RmKg * p, unitStepKg) else null
+        val exercise = exerciseKg ?: ofMax(exercisePct1Rm)
+        val out = mutableListOf<Pair<Double, Int>>()
+        targets.forEachIndexed { i, t ->
+            val first = out.firstOrNull()?.first
+            val kg = t.weightKg ?: ofMax(t.pct1Rm)
+                ?: (if (i > 0 && t.percentOfFirst != null && first != null && first > 0) roundTo(first * t.percentOfFirst, unitStepKg) else null)
+                ?: exercise ?: 0.0
+            out += kg to t.repsMin
+        }
+        return out
+    }
+
+    /** True when the routine gives any starting weight. */
+    fun hasStartWeights(targets: List<SetTarget>, exerciseKg: Double?, exercisePct1Rm: Double?) =
+        exerciseKg != null || exercisePct1Rm != null || targets.any { it.weightKg != null || it.pct1Rm != null }
 
     /**
      * Deload when the last two sessions didn't beat the best estimated 1RM from before them
