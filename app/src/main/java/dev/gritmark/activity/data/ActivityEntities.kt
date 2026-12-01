@@ -18,6 +18,8 @@ object ActivitySource {
     const val GRITMARK = "GRITMARK"
     /** Imported from Health Connect (e.g. recorded by a watch); no track points. */
     const val HEALTH_CONNECT = "HEALTH_CONNECT"
+    /** Typed in by hand (v12); no track points. */
+    const val MANUAL = "MANUAL"
 }
 
 /** A run/ride/walk/hike. [endedAt] == null means it's being recorded right now. */
@@ -44,7 +46,11 @@ data class Activity(
     val workoutJson: String? = null,
     /** Moving-seconds marks where a step was skipped, comma-separated (v9). */
     val workoutSkips: String? = null,
+    /** Treadmill / indoor (v12): timed without GPS, distance entered at the end. */
+    @androidx.room.ColumnInfo(defaultValue = "0") val indoor: Boolean = false,
 ) {
+    /** No GPS track: typed in, imported, or timed indoors. */
+    val untracked: Boolean get() = indoor || source != ActivitySource.GRITMARK
     /** Auto-pause is off during structured workouts so timed recoveries keep counting. */
     val autoPause: Boolean get() = workoutJson == null
 }
@@ -119,6 +125,7 @@ interface ActivityDao {
     fun observeBestEffortsSince(since: Long): Flow<List<BestEffortRow>>
     @Query("UPDATE activities SET isRace = :race WHERE id = :id") suspend fun setRace(id: Long, race: Boolean)
     @Query("UPDATE activities SET workoutSkips = :skips WHERE id = :id") suspend fun setSkips(id: Long, skips: String)
+    @Query("UPDATE activities SET movingSeconds = :s WHERE id = :id") suspend fun setMovingSeconds(id: Long, s: Long)
 }
 
 /** A route planned before heading out (drawn on the map or imported from GPX). */

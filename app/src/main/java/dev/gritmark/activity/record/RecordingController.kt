@@ -42,6 +42,8 @@ data class LiveStats(
     val planned: List<Pair<Double, Double>> = emptyList(),
     val plannedName: String? = null,
     val workout: WorkoutLive? = null,
+    /** Indoor / treadmill: a timer without GPS; distance is entered at the end. */
+    val indoor: Boolean = false,
 ) {
     /** Distance left on the planned route from the current position, or null without a plan. */
     val remainingMeters: Double? get() {
@@ -87,6 +89,11 @@ class RecordingController @Inject constructor(
     private var workoutName: String? = null
     private var steps: List<dev.gritmark.activity.workout.FlatStep> = emptyList()
     private val skips = mutableListOf<Double>()
+    private var indoor = false
+    private var indoorMs = 0L
+    private var ticker: kotlinx.coroutines.Job? = null
+    /** True while the recording in progress is indoors (the service then skips GPS). */
+    val isIndoor: Boolean get() = indoor
 
     private val _stats = MutableStateFlow<LiveStats?>(null)
     val stats: StateFlow<LiveStats?> = _stats
@@ -95,9 +102,12 @@ class RecordingController @Inject constructor(
     suspend fun start(
         type: ActivityType, plannedRouteId: Long? = null, now: Long = System.currentTimeMillis(),
         workout: dev.gritmark.activity.workout.RunWorkoutDef? = null,
+        indoor: Boolean = false,
     ): Long = lock.withLock {
         activity?.let { return@withLock it.id }
-        val id = repo.create(type, now, plannedRouteId, workout)
+        val def = if (indoor) workout?.let(dev.gritmark.activity.workout.StepEngine::forIndoor) else workout
+        val id = repo.create(type, now, if (indoor) null else plannedRouteId, def, indoor)
+        this.indoor = indoor; indoorMs = 0
         loadPlan(plannedRouteId)
         activity = repo.get(id)
         loadWorkout(activity!!)
@@ -105,8 +115,28 @@ class RecordingController @Inject constructor(
         status = RecordingStatus.RECORDING
         route.clear(); lastAccuracy = null
         publish()
+        if (indoor) startTicker()
         startService()
         id
+    }
+
+    /** Indoors, moving time is a plain clock that runs while recording; saved every second. */
+    private fun startTicker() {
+        ticker?.cancel()
+        ticker = scope.launch {
+            var last = System.currentTimeMillis()
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                lock.withLock {
+                    val a = activity ?: return@launch
+                    val now = System.currentTimeMillis()
+                    if (status == RecordingStatus.RECORDING) indoorMs += (now - last).coerceIn(0, 5000)
+                    last = now
+                    repo.setMovingSeconds(a.id, indoorMs / 1000) // survives the app being killed
+                    publish()
+                }
+            }
+        }
     }
 
     /** After process death: rebuild from the database, paused, so the user can resume or finish. */
@@ -115,6 +145,8 @@ class RecordingController @Inject constructor(
         val a = repo.recording() ?: return@withLock false
         val pts = repo.points(a.id)
         activity = a
+        indoor = a.indoor; indoorMs = a.movingSeconds * 1000
+        if (indoor) startTicker()
         loadPlan(a.plannedRouteId)
         loadWorkout(a)
         acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause).also { it.pause() }
@@ -164,14 +196,19 @@ class RecordingController @Inject constructor(
         startService() // no-op if running; restarts it after a restore
     }
 
-    /** Saves the activity. Returns its id, or null if too little was recorded (then it's deleted). */
-    suspend fun finish(): Long? {
-        val id = lock.withLock {
+    /**
+     * Saves the activity. Returns its id, or null if too little was recorded (then it's deleted).
+     * Indoors, [distanceMeters] (from the treadmill) and [elevationMeters] are recorded with it.
+     */
+    suspend fun finish(distanceMeters: Double = 0.0, elevationMeters: Double = 0.0): Long? {
+        val (id, wasIndoor) = lock.withLock {
             val a = activity ?: return null
-            reset(); a.id
+            if (indoor) repo.setMovingSeconds(a.id, indoorMs / 1000)
+            val r = a.id to indoor
+            reset(); r
         }
         stopService()
-        return repo.finish(id)?.id
+        return if (wasIndoor) repo.finishIndoor(id, distanceMeters, elevationMeters)?.id else repo.finish(id)?.id
     }
 
     suspend fun discard() {
@@ -186,7 +223,7 @@ class RecordingController @Inject constructor(
             val a = activity ?: return@withLock
             val t = acc ?: return@withLock
             if (steps.isEmpty()) return@withLock
-            skips += t.movingMs / 1000.0
+            skips += (if (indoor) indoorMs else t.movingMs) / 1000.0
             repo.setSkips(a.id, skips)
             publish()
         }
@@ -208,15 +245,18 @@ class RecordingController @Inject constructor(
     private fun reset() {
         activity = null; acc = null; route.clear(); planned = emptyList(); plannedName = null
         workoutName = null; steps = emptyList(); skips.clear(); _stats.value = null
+        ticker?.cancel(); ticker = null; indoor = false; indoorMs = 0
     }
 
     private fun workoutLive(t: TrackAccumulator): WorkoutLive? {
         if (steps.isEmpty()) return null
         val m = ArrayList<Double>(t.points.size + 1); val s = ArrayList<Double>(t.points.size + 1)
         m += 0.0; s += 0.0
-        t.points.forEach { m += it.distance; s += it.movingMs / 1000.0 }
+        if (indoor) { m += 0.0; s += indoorMs / 1000.0 }
+        else t.points.forEach { m += it.distance; s += it.movingMs / 1000.0 }
         val p = dev.gritmark.activity.workout.StepEngine.progress(steps, m, s, skips)
-        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, t.movingMs / 1000.0 - p.startSeconds)
+        val moving = if (indoor) indoorMs / 1000.0 else t.movingMs / 1000.0
+        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, moving - p.startSeconds)
     }
 
     private fun publish() {
@@ -224,13 +264,14 @@ class RecordingController @Inject constructor(
         val t = acc ?: return
         _stats.value = LiveStats(
             activityId = a.id, type = a.type, status = status, startedAt = a.startedAt,
-            movingSeconds = t.movingMs / 1000, distanceMeters = t.distance,
+            movingSeconds = if (indoor) indoorMs / 1000 else t.movingMs / 1000, distanceMeters = t.distance,
             currentSpeedMps = if (status == RecordingStatus.RECORDING) t.currentSpeed() else 0.0,
             averageSpeedMps = t.averageSpeed(), elevationGainMeters = t.elevationGain,
             autoPaused = t.autoPaused && status == RecordingStatus.RECORDING,
             gpsAccuracy = lastAccuracy, route = route.toList(),
             planned = planned, plannedName = plannedName,
             workout = workoutLive(t),
+            indoor = indoor,
         )
     }
 

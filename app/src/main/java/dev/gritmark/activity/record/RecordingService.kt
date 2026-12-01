@@ -79,13 +79,21 @@ class RecordingService : Service() {
             ACTION_PAUSE -> controller.pause()
             ACTION_RESUME -> controller.resume()
         }
-        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!fine) { stopEverything(); return START_NOT_STICKY }
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification("Starting GPS…", paused = false),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
-        )
-        startLocation()
+        if (controller.isIndoor) {
+            // Treadmill / indoor: a timer with cues, no GPS and no location permission needed.
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, notification("Indoor timer", paused = false),
+                if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
+            )
+        } else {
+            val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (!fine) { stopEverything(); return START_NOT_STICKY }
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, notification("Starting GPS…", paused = false),
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
+            )
+            startLocation()
+        }
         if (updates == null) updates = scope.launch {
             combine(controller.stats, settings.settings.map { it.unitSystem }) { s, u -> s to u }
                 .map { (s, u) -> s?.let { text(it, u) to (it.status == RecordingStatus.PAUSED) } }
@@ -131,7 +139,7 @@ class RecordingService : Service() {
     }
 
     private fun text(s: LiveStats, u: UnitSystem): String {
-        val pace = if (s.type.showsPace) Format.pace(s.averageSpeedMps, u) else Format.speed(s.averageSpeedMps, u)
+        val pace = if (s.indoor) "indoor" else if (s.type.showsPace) Format.pace(s.averageSpeedMps, u) else Format.speed(s.averageSpeedMps, u)
         val step = s.workout?.let { w ->
             w.current?.let { c -> " · ${c.type.title} ${dev.gritmark.activity.workout.WorkoutText.remaining(c, w.progress.remaining, u)}" } ?: " · Workout done"
         }.orEmpty()

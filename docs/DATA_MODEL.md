@@ -17,6 +17,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 9 | run_workouts; activities.workoutJson, activities.workoutSkips |
 | 10 | body_measurements |
 | 11 | routine_exercises.targetWeightKg / targetPct1Rm; routine_set_targets.weightKg / pct1Rm |
+| 12 | activities.indoor |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -85,6 +86,12 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
   `workoutSkips?` (comma-separated moving-seconds marks where a step was skipped). Step progress
   and per-step results are recomputed from the track, so they survive a restart
   (`activity/workout/StepEngine.kt`). Auto-pause is off for workout recordings.
+- Untracked activities (v12): `source = MANUAL` for ones typed in by hand, `indoor = true` for
+  treadmill / trainer recordings (a timer, no GPS; distance entered at the end). Neither has
+  track points. Best efforts come only from GPS tracks, except a manual race / time trial within
+  1% of a standard distance (time scaled to the exact distance). Indoors, distance steps with a
+  pace target become timed steps; per-step pace assumes an even pace over the total distance.
+  Health Connect uses the treadmill / stationary-bike exercise types for indoor activities.
 - **BestEffort**: activityId, distanceKey (`K1`, `MILE`, `K5`, `K10`, `HALF`, `K20`, `K40`),
   seconds — fastest moving time over that distance inside the activity, computed on save.
 - Splits are computed on the fly from the stored track (`activity/track/Splits.kt`).

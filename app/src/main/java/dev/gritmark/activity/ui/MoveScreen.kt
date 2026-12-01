@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -92,9 +94,10 @@ class MoveViewModel @Inject constructor(
 
     init { viewModelScope.launch { recorder.restore() } }
 
-    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, then: () -> Unit) = viewModelScope.launch {
+    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, indoor: Boolean = false, then: () -> Unit) = viewModelScope.launch {
         val def = workoutId?.let { runWorkouts.get(it)?.def() }?.let { runWorkouts.prepare(it) }
-        recorder.start(type, routeId, workout = def); then()
+        recorder.start(type, routeId, workout = def, indoor = indoor)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then() }
     }
     fun import(done: (Int) -> Unit) = viewModelScope.launch { done(repo.importFromHealthConnect()) }
 }
@@ -116,6 +119,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     var workoutId by remember { mutableStateOf<Long?>(null) }
     var workoutMenu by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var indoor by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -146,6 +150,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                     DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Add activity manually") }, onClick = { menu = false; nav.navigate(ManualActivityRoute()) })
                         DropdownMenuItem({ Text("Run workouts") }, onClick = { menu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
                         DropdownMenuItem({ Text("Import from Health Connect") }, onClick = {
                             menu = false
@@ -183,7 +188,14 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActivityType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.title) }) }
                     }
-                    Box {
+                    if (type != ActivityType.HIKE) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (type == ActivityType.RIDE) "Indoor (trainer)" else "Indoor (treadmill)")
+                            Text("No GPS: a timer with workout cues; enter the distance at the end.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.Switch(indoor, { indoor = it })
+                    }
+                    if (!indoor || type == ActivityType.HIKE) Box {
                         val chosen = routes.firstOrNull { it.id == routeId }
                         TextButton(onClick = { routeMenu = true }) {
                             Text(if (chosen != null) "Route: ${chosen.name} (${Format.distance(chosen.distanceMeters, s.unitSystem)})" else "Route: none")
@@ -205,7 +217,10 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                             DropdownMenuItem({ Text("Create or import workouts…") }, onClick = { workoutMenu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
                         }
                     }
-                    Button(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("Start ${type.title.lowercase()}") }
+                    Button(onClick = {
+                        if (indoor && type != ActivityType.HIKE) { vm.plannedRun.pending.value = null; vm.start(type, null, workoutId, indoor = true) { nav.navigate(RecordingRoute) } }
+                        else launcher.launch(permissions)
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (indoor && type != ActivityType.HIKE) "Start indoor ${type.title.lowercase()}" else "Start ${type.title.lowercase()}") }
                     if (denied) Text("Gritmark needs precise location to record a route. Allow it in the app's settings.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
