@@ -3,6 +3,13 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.18 — Edit finished workouts (#13)
+- Workout detail → Edit opens the workout editor: weights, reps, RPE, warm-ups, sets, exercises,
+  notes, name, date, start time and length. Records, charts, "previous" numbers, progression
+  suggestions and plan completion follow the change; Health Connect gets the new version
+  (same record, not a copy).
+- History → Log past workout: start from a routine or empty, set when it happened, fill it in.
+
 ## 0.17 — Import options everywhere
 - Adding food: Breakfast / Lunch / Dinner / Snacks chips on the add screen, so the meal guessed
   by the Log food shortcut or widget (from the time of day) can be switched before logging.

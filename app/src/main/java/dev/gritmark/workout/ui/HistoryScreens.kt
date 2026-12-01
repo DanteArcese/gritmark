@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -27,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -56,8 +59,14 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(repo: WorkoutRepository, settings: SettingsRepository) : ViewModel() {
+class HistoryViewModel @Inject constructor(private val repo: WorkoutRepository, settings: SettingsRepository) : ViewModel() {
     val items = repo.observeHistory().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val routines = repo.observeRoutines().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** A finished workout ending now; its date, time and length are set in the editor. */
+    fun logPast(routineId: Long?, then: (Long) -> Unit) = viewModelScope.launch {
+        val id = repo.createPastWorkout(routineId, System.currentTimeMillis() - 3_600_000)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then(id) } // navigation must be on the main thread
+    }
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
 }
 
@@ -65,9 +74,16 @@ class HistoryViewModel @Inject constructor(repo: WorkoutRepository, settings: Se
 fun WorkoutHistoryScreen(nav: NavController, vm: HistoryViewModel = hiltViewModel()) {
     val items by vm.items.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
-    Scaffold(topBar = { BackTopBar("Workout history", { nav.popBackStack() }) }) { p ->
+    val routines by vm.routines.collectAsStateWithLifecycle()
+    var logPast by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = { BackTopBar("Workout history", { nav.popBackStack() }) },
+        floatingActionButton = {
+            androidx.compose.material3.ExtendedFloatingActionButton(onClick = { logPast = true }, modifier = Modifier.testTag("log-past"), icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Log past workout") })
+        },
+    ) { p ->
         val list = items ?: return@Scaffold
-        if (list.isEmpty()) { EmptyState("No workouts yet", "Finished workouts show up here.", Modifier.padding(p)); return@Scaffold }
+        if (list.isEmpty()) { EmptyState("No workouts yet", "Finished workouts show up here. Did one without the phone? Log it with the button below.", Modifier.padding(p)); return@Scaffold }
         LazyColumn(Modifier.fillMaxSize().padding(p)) {
             items(list, key = { it.id }) { w ->
                 val dur = ((w.endedAt ?: w.startedAt) - w.startedAt) / 1000
@@ -83,6 +99,21 @@ fun WorkoutHistoryScreen(nav: NavController, vm: HistoryViewModel = hiltViewMode
             }
         }
     }
+    if (logPast) AlertDialog(
+        onDismissRequest = { logPast = false },
+        title = { Text("Log a past workout") },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text("Start from a routine or from scratch. You'll set the date, time and sets next.", style = MaterialTheme.typography.bodySmall)
+                ListItem(headlineContent = { Text("Empty workout") }, modifier = Modifier.clickable { logPast = false; vm.logPast(null) { nav.navigate(WorkoutEditRoute(it)) } })
+                routines.forEach { r ->
+                    ListItem(headlineContent = { Text(r.name) }, modifier = Modifier.clickable { logPast = false; vm.logPast(r.id) { nav.navigate(WorkoutEditRoute(it)) } })
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { logPast = false }) { Text("Cancel") } },
+    )
 }
 
 @HiltViewModel
@@ -98,11 +129,14 @@ class WorkoutDetailViewModel @Inject constructor(
     val records = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
 
     init {
+        // Recomputed whenever the workout changes (e.g. after editing it).
         viewModelScope.launch {
-            val w = repo.observeWorkout(id).first() ?: return@launch
-            records.value = w.exercises.associate { e ->
-                val history = repo.observeExerciseHistory(e.exercise.id).first().filter { it.workoutStartedAt <= w.workout.startedAt }
-                e.exercise.id to PersonalRecordCalculator.newRecords(history, id)
+            repo.observeWorkout(id).collect { w ->
+                w ?: return@collect
+                records.value = w.exercises.associate { e ->
+                    val history = repo.observeExerciseHistory(e.exercise.id).first().filter { it.workoutStartedAt <= w.workout.startedAt }
+                    e.exercise.id to PersonalRecordCalculator.newRecords(history, id)
+                }
             }
         }
     }
@@ -119,6 +153,7 @@ fun WorkoutDetailScreen(nav: NavController, vm: WorkoutDetailViewModel = hiltVie
 
     Scaffold(topBar = {
         BackTopBar(w?.workout?.name ?: "Workout", { nav.popBackStack() }) {
+            IconButton(onClick = { nav.navigate(WorkoutEditRoute(vm.id)) }) { Icon(Icons.Filled.Edit, "Edit workout") }
             IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete workout") }
         }
     }) { p ->

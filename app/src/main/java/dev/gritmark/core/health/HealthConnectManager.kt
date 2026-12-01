@@ -94,7 +94,8 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
         }
     }
 
-    suspend fun writeStrengthWorkout(w: Workout) {
+    /** [version] must grow for Health Connect to replace an earlier copy (edits pass the edit time). */
+    suspend fun writeStrengthWorkout(w: Workout, version: Long = w.endedAt ?: 0) {
         val end = w.endedAt ?: return
         if (!can(HealthPermission.getWritePermission(ExerciseSessionRecord::class))) return
         guarded("write workout") { c ->
@@ -108,7 +109,7 @@ class HealthConnectManager @Inject constructor(@ApplicationContext private val c
                         startZoneOffset = zone.getOffset(start),
                         endTime = stop,
                         endZoneOffset = zone.getOffset(stop),
-                        metadata = Metadata.manualEntry(clientRecordId = "workout-${w.id}", clientRecordVersion = end),
+                        metadata = Metadata.manualEntry(clientRecordId = "workout-${w.id}", clientRecordVersion = maxOf(version, end)),
                         exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
                         title = w.name,
                         notes = w.notes.ifBlank { null },

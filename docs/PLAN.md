@@ -133,3 +133,8 @@ Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up l
   switching to `play-services-mlkit-barcode-scanning` would shrink it to a few MB.
 - Robolectric can't idle with a text field inside a dialog, so dialog flows (quick add, naming)
   are covered by repository tests rather than UI tests.
+
+## 11. Owner feature requests, round 2 (GitHub issues)
+- [x] #13 Edit finished workouts and log past ones
+- [ ] #10 Target weights in routines and plans · [ ] #12 Swap an exercise · [ ] #15 Warm-ups and
+      plate calculator · [ ] #11 Treadmill and manual runs · [ ] #14 Maintenance estimate
