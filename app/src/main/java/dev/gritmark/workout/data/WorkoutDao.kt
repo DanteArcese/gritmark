@@ -122,6 +122,21 @@ interface WorkoutDao {
     )
     suspend fun lastSets(exerciseId: Long): List<WorkoutSet>
 
+    /** Like [lastSets], but only from workouts that started before [before] (editing an old workout). */
+    @Query(
+        """
+        SELECT s.* FROM workout_sets s
+        WHERE s.workoutExerciseId = (
+            SELECT we.id FROM workout_exercises we JOIN workouts w ON we.workoutId = w.id
+            WHERE we.exerciseId = :exerciseId AND w.endedAt IS NOT NULL AND w.startedAt < :before
+              AND EXISTS (SELECT 1 FROM workout_sets x WHERE x.workoutExerciseId = we.id AND x.completedAt IS NOT NULL)
+            ORDER BY w.startedAt DESC LIMIT 1)
+          AND s.completedAt IS NOT NULL
+        ORDER BY s.setIndex
+        """
+    )
+    suspend fun lastSetsBefore(exerciseId: Long, before: Long): List<WorkoutSet>
+
     @Insert suspend fun insert(w: Workout): Long
     @Query("SELECT startedAt FROM workouts") suspend fun startTimes(): List<Long>
     @Update suspend fun update(w: Workout)

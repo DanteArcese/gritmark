@@ -227,6 +227,54 @@ class WorkoutRepository @Inject constructor(
         return kept
     }
 
+    // ---- editing finished workouts (#13) ----
+
+    /** "Previous" for a workout being edited: the last time before it, not the workout itself. */
+    suspend fun lastSetsBefore(exerciseId: Long, before: Long) = workouts.lastSetsBefore(exerciseId, before)
+
+    /**
+     * A finished workout to fill in afterwards (done without the phone). Uses the routine's
+     * exercises and targets when one is given.
+     */
+    suspend fun createPastWorkout(routineId: Long?, start: Long, durationMs: Long = 3_600_000): Long = db.withTransaction {
+        val routine = routineId?.let { routines.get(it) }
+        val id = workouts.insert(Workout(startedAt = start, endedAt = start + durationMs, routineId = routine?.id, name = routine?.name ?: "Workout"))
+        val units = settings.settings.first().unitSystem
+        routine?.let { r -> routines.itemsFull(r.id).forEach { item -> addFromRoutine(id, item, units) } }
+        id
+    }
+
+    /** Moves a finished workout in time and sets its length. */
+    suspend fun setWorkoutTimes(id: Long, start: Long, durationMs: Long) {
+        val w = workouts.get(id) ?: return
+        workouts.update(w.copy(startedAt = start, endedAt = start + durationMs.coerceAtLeast(60_000)))
+    }
+
+    /**
+     * Finishes an edit: sets entered but not ticked count as done, empty sets and exercises go,
+     * and Health Connect gets the new version. Records, charts, suggestions and plan completion
+     * are all computed from the stored sets, so they follow automatically.
+     * Returns false (and deletes the workout) if nothing is left.
+     */
+    suspend fun saveEdits(id: Long, now: Long = System.currentTimeMillis()): Boolean {
+        val kept = db.withTransaction {
+            val full = workouts.full(id) ?: return@withTransaction false
+            val w = full.workout
+            val end = w.endedAt ?: now
+            full.exercises.flatMap { it.sets }.forEach { s ->
+                when {
+                    s.reps <= 0 && s.weightKg <= 0.0 -> workouts.deleteSet(s)
+                    s.completedAt == null -> workouts.setCompleted(s.id, end)
+                }
+            }
+            workouts.deleteEmptyExercises(id)
+            if (workouts.full(id)?.exercises.isNullOrEmpty()) { workouts.delete(w); return@withTransaction false }
+            true
+        }
+        if (kept) workouts.get(id)?.let { health.writeStrengthWorkout(it, version = now) } else health.deleteStrengthWorkout(id)
+        return kept
+    }
+
     suspend fun discardWorkout(id: Long) { workouts.get(id)?.let { workouts.delete(it) } }
     suspend fun deleteWorkout(id: Long) {
         workouts.get(id)?.let { workouts.delete(it); health.deleteStrengthWorkout(it.id) }

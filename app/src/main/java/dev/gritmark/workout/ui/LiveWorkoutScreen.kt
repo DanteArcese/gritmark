@@ -93,29 +93,36 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
     if (w == null) return
     if (w === LiveWorkoutViewModel.NoWorkout) {
         Scaffold(topBar = { BackTopBar("Workout", { nav.popBackStack() }) }) { p ->
-            EmptyState("No workout in progress", "Start one from the Train tab.", Modifier.padding(p))
+            EmptyState(if (vm.editing) "Workout not found" else "No workout in progress", if (vm.editing) "It may have been deleted." else "Start one from the Train tab.", Modifier.padding(p))
         }
         return
     }
+    val editing = vm.editing
+    androidx.activity.compose.BackHandler(enabled = editing) { vm.saveEdits(w.workout.id) { nav.popBackStack() } }
     val blocks = w.ordered
-    LaunchedEffect(blocks.map { it.exercise.id }) { vm.ensurePrevious(blocks.map { it.exercise.id }) }
+    LaunchedEffect(blocks.map { it.exercise.id }, w.workout.startedAt) {
+        vm.ensurePrevious(blocks.map { it.exercise.id }, before = if (editing) w.workout.startedAt else null)
+    }
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
     Scaffold(
         topBar = {
-            BackTopBar(w.workout.name, { nav.popBackStack() }) {
+            if (editing) BackTopBar("Edit: ${w.workout.name}", { vm.saveEdits(w.workout.id) { nav.popBackStack() } }) {
+                Button(onClick = { vm.saveEdits(w.workout.id) { nav.popBackStack() } }, modifier = Modifier.padding(end = 8.dp)) { Text("Done") }
+            } else BackTopBar(w.workout.name, { nav.popBackStack() }) {
                 Text(Format.clock((now - w.workout.startedAt) / 1000), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
                 Button(onClick = { confirmFinish = true }, modifier = Modifier.padding(end = 8.dp)) { Text("Finish") }
             }
         },
-        bottomBar = { rest?.let { RestBar(it, now, onAdjust = vm.restTimer::adjust, onSkip = vm.restTimer::cancel) } },
+        bottomBar = { if (!editing) rest?.let { RestBar(it, now, onAdjust = vm.restTimer::adjust, onSkip = vm.restTimer::cancel) } },
     ) { p ->
         LazyColumn(
             Modifier.fillMaxSize().padding(p).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (editing) item { WhenCard(w, vm) }
             itemsIndexed(blocks, key = { _, b -> b.item.id }) { i, block ->
                 // In a superset, rest only after the last exercise of the run.
                 val next = blocks.getOrNull(i + 1)?.takeIf { block.item.supersetWithNext }
@@ -131,7 +138,7 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
                     OutlinedTextField(notes, { notes = it; vm.setNotes(w, it) }, label = { Text("Workout notes") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { rename = true }) { Text("Rename") }
-                        TextButton(onClick = { confirmDiscard = true }) { Text("Discard workout", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { confirmDiscard = true }) { Text(if (editing) "Delete workout" else "Discard workout", color = MaterialTheme.colorScheme.error) }
                     }
                     Spacer80()
                 }
@@ -159,9 +166,14 @@ fun LiveWorkoutScreen(nav: NavController, vm: LiveWorkoutViewModel = hiltViewMod
     }
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false },
-        title = { Text("Discard workout?") },
+        title = { Text(if (editing) "Delete workout?" else "Discard workout?") },
         text = { Text("Everything logged in this workout will be deleted.") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard(w.workout.id) { nav.popBackStack() } }) { Text("Discard") } },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmDiscard = false
+                if (editing) vm.deleteWorkout(w.workout.id) { nav.popBackStack(); nav.popBackStack() } else vm.discard(w.workout.id) { nav.popBackStack() }
+            }) { Text(if (editing) "Delete" else "Discard") }
+        },
         dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Cancel") } },
     )
     if (rename) NameDialog("Rename workout", w.workout.name, { rename = false }) { vm.rename(w, it); rename = false }
@@ -335,3 +347,64 @@ private fun RestBar(rest: RestState, now: Long, onAdjust: (Int) -> Unit, onSkip:
     }
 }
 
+
+/** Editing a finished workout: when it happened and how long it took. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun WhenCard(w: WorkoutFull, vm: LiveWorkoutViewModel) {
+    val start = w.workout.startedAt
+    val durationMin = (((w.workout.endedAt ?: start) - start) / 60_000).coerceAtLeast(1)
+    var pickDate by remember { mutableStateOf(false) }
+    var pickTime by remember { mutableStateOf(false) }
+    var minutes by remember(w.workout.id) { mutableStateOf(durationMin.toString()) }
+    val zone = java.time.ZoneId.systemDefault()
+    val at = java.time.Instant.ofEpochMilli(start).atZone(zone)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Changes save as you go. Sets you fill in count as done; empty ones are dropped when you tap Done.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { pickDate = true }) { Text(dev.gritmark.core.time.Dates.dayYear(start)) }
+                TextButton(onClick = { pickTime = true }) { Text(dev.gritmark.core.time.Dates.time(start)) }
+                OutlinedTextField(
+                    minutes, { t ->
+                        minutes = t.filter(Char::isDigit).take(3)
+                        minutes.toLongOrNull()?.takeIf { it > 0 }?.let { vm.setTimes(w, start, it * 60_000) }
+                    },
+                    label = { Text("Minutes") }, singleLine = true, modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+        }
+    }
+    if (pickDate) {
+        val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = at.toLocalDate().toEpochDay() * 86_400_000)
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        val d = java.time.LocalDate.ofEpochDay(ms / 86_400_000)
+                        vm.setTimes(w, d.atTime(at.toLocalTime()).atZone(zone).toInstant().toEpochMilli(), durationMin * 60_000)
+                    }
+                    pickDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+        ) { androidx.compose.material3.DatePicker(state) }
+    }
+    if (pickTime) {
+        val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+        val state = androidx.compose.material3.rememberTimePickerState(at.hour, at.minute, is24)
+        AlertDialog(
+            onDismissRequest = { pickTime = false },
+            text = { androidx.compose.material3.TimePicker(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.setTimes(w, at.toLocalDate().atTime(state.hour, state.minute).atZone(zone).toInstant().toEpochMilli(), durationMin * 60_000)
+                    pickTime = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
+        )
+    }
+}

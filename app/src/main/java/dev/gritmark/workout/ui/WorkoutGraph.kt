@@ -11,6 +11,7 @@ fun NavGraphBuilder.workoutGraph(nav: NavController) {
     composable<ExerciseDetailRoute> { ExerciseDetailScreen(nav) }
     composable<RoutineEditRoute> { RoutineEditScreen(nav) }
     composable<LiveWorkoutRoute> { LiveWorkoutScreen(nav) }
+    composable<WorkoutEditRoute> { LiveWorkoutScreen(nav) }
     composable<WorkoutHistoryRoute> { WorkoutHistoryScreen(nav) }
     composable<WorkoutDetailRoute> { WorkoutDetailScreen(nav) }
     composable<RoutineImportRoute> { RoutineImportScreen(nav) }
