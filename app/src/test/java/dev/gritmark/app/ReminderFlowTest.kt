@@ -8,7 +8,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -67,6 +69,10 @@ class ReminderFlowTest {
 
     @Before fun setUp() {
         hilt.inject()
+        // Turning a reminder on asks for the notification permission; grant it up front so the
+        // permission screen can't interrupt the UI test.
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Context>() as android.app.Application)
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         runBlocking { settings.setUnitSystem(UnitSystem.METRIC); settings.setReminders(dev.gritmark.core.remind.Reminders()) }
     }
 
@@ -140,7 +146,10 @@ class ReminderFlowTest {
         compose.onAllNodesWithText("all off", substring = true).onFirst().performClick()
         waitFor("All reminders are off")
         waitFor("Weigh-in")
-        compose.onNode(androidx.compose.ui.test.hasTestTag("reminder-WEIGH_IN")).performClick()
+        val weighIn = compose.onNode(androidx.compose.ui.test.hasTestTag("reminder-WEIGH_IN"))
+        weighIn.performScrollTo() // the list scrolls; tapping off-screen would miss
+        weighIn.performClick()
+        compose.waitUntil(15_000) { runCatching { weighIn.assertIsOn(); true }.getOrDefault(false) }
         waitFor("Skipped if you've already logged")
         compose.waitUntil(15_000) { runBlocking { settings.settings.first().reminders.weighIn.enabled } }
         waitFor("7:00")
