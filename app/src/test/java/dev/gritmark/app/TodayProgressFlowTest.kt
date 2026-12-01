@@ -1,6 +1,7 @@
 package dev.gritmark.app
 
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -71,6 +72,10 @@ class TodayProgressFlowTest {
         compose.onAllNodesWithText("Progress").onFirst().performClick()
         waitFor("Trend")
         waitFor("78 kg")                       // latest weigh-in in the list
+        waitFor("Maintenance & targets")       // #14 card
+        // The Progress list (the Today list may still be in the tree).
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Maintenance & targets"))).onFirst()
+            .performScrollToNode(androidx.compose.ui.test.hasText("Weekly training volume", substring = true))
         waitFor("Weekly training volume")
     }
 }

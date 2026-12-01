@@ -3,6 +3,15 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.23 — Maintenance estimate and suggested targets (#14)
+- Progress → Maintenance & targets: estimated maintenance from your logged intake and weight
+  trend over the last 4 weeks (with confidence), falling back to the formula estimate until
+  there's enough data.
+- Settings → Body goal: lose / maintain / gain, weekly rate and protein per kg. Suggested
+  calorie and protein targets, applied with one tap (never silently); a check-in card appears
+  on Today when there's a new suggestion.
+- Warning when losing faster than 1 lb a week during a recomp or slow cut.
+
 ## 0.22 — Treadmill and manual runs (#11)
 - Move → ⋮ → Add activity manually: type, date and time, moving time, distance, climb, notes and
   an indoor flag; editable afterwards. Counts in totals, plans and the running goal (a race over

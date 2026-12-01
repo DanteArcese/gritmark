@@ -56,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     val updates: UpdateManager,
 ) : ViewModel() {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
+    fun setBodyGoal(g: dev.gritmark.progress.BodyGoal) = viewModelScope.launch { repo.setBodyGoal(g) }
     fun setBarbell(b: dev.gritmark.workout.data.BarbellSetup) = viewModelScope.launch { repo.setBarbell(b) }
     fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
     fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
@@ -118,6 +119,9 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders:
                 trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
                 modifier = Modifier.clickable { editDistance = true },
             )
+
+            SettingHeader("Body goal")
+            BodyGoalSection(s, vm)
 
             SettingHeader("Barbell")
             BarbellSection(s, vm)
@@ -358,5 +362,30 @@ private fun BarbellSection(s: UserSettings, vm: SettingsViewModel) {
             label = { Text("Warm-up ramp") }, isError = !schemeOk, modifier = Modifier.fillMaxWidth(),
             supportingText = { Text("Percent of the first working set × reps; \"bar\" is the empty bar. Used by Add warm-ups.") },
         )
+    }
+}
+
+/** Direction, weekly rate and protein for the calorie / protein suggestions (#14). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BodyGoalSection(s: UserSettings, vm: SettingsViewModel) {
+    val g = s.bodyGoal
+    val imperial = s.unitSystem == UnitSystem.IMPERIAL
+    val rates = if (imperial) listOf(0.25, 0.5, 0.75, 1.0).map { it * dev.gritmark.workout.data.Progression.LB } else listOf(0.1, 0.25, 0.4, 0.5)
+    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            dev.gritmark.progress.GoalDirection.entries.forEach { d -> androidx.compose.material3.FilterChip(g.direction == d, { vm.setBodyGoal(g.copy(direction = d)) }, { Text(d.title) }) }
+        }
+        if (g.direction != dev.gritmark.progress.GoalDirection.MAINTAIN) {
+            Text("Per week", style = MaterialTheme.typography.labelLarge)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                rates.forEach { r -> androidx.compose.material3.FilterChip(kotlin.math.abs(g.rateKgPerWeek - r) < 1e-3, { vm.setBodyGoal(g.copy(rateKgPerWeek = r)) }, { Text(Format.weight(r, s.unitSystem)) }) }
+            }
+        }
+        Text("Protein per kg of body weight", style = MaterialTheme.typography.labelLarge)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            listOf(1.6, 1.8, 2.0, 2.2).forEach { p -> androidx.compose.material3.FilterChip(kotlin.math.abs(g.proteinGPerKg - p) < 1e-3, { vm.setBodyGoal(g.copy(proteinGPerKg = p)) }, { Text("${Format.number(p)} g") }) }
+        }
+        Text("Progress suggests calorie and protein targets from this and your logged intake and weight trend.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

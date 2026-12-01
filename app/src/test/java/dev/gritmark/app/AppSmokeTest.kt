@@ -35,7 +35,7 @@ class AppSmokeTest {
     @Before fun init() {
         hilt.inject()
         // DataStore files outlive a single test; start every UI test from metric defaults.
-        runBlocking { settings.setUnitSystem(UnitSystem.METRIC) }
+        runBlocking { settings.setUnitSystem(UnitSystem.METRIC); settings.setBodyWeightKg(75.0) }
     }
 
     @Test fun walksTabsAndSettings() {
