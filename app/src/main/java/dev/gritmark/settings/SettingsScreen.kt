@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -55,6 +56,7 @@ class SettingsViewModel @Inject constructor(
     val updates: UpdateManager,
 ) : ViewModel() {
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
+    fun setBarbell(b: dev.gritmark.workout.data.BarbellSetup) = viewModelScope.launch { repo.setBarbell(b) }
     fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
     fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
     fun checkUpdates() = viewModelScope.launch { updates.check() }
@@ -116,6 +118,9 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders:
                 trailingContent = { Text(if (s.weeklyDistanceGoalM > 0) Format.distance(s.weeklyDistanceGoalM, s.unitSystem) else "Off") },
                 modifier = Modifier.clickable { editDistance = true },
             )
+
+            SettingHeader("Barbell")
+            BarbellSection(s, vm)
 
             SettingHeader("Reminders")
             ListItem(
@@ -318,4 +323,40 @@ private fun UpdatesSection(vm: SettingsViewModel, s: UserSettings) {
             else androidx.compose.material3.TextButton(enabled = st !is UpdateState.Checking && st !is UpdateState.Downloading, onClick = vm::checkUpdates) { Text("Check now") }
         },
     )
+}
+
+/** Bar weight, available plates and the warm-up ramp (#15). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BarbellSection(s: UserSettings, vm: SettingsViewModel) {
+    val u = s.unitSystem
+    val imperial = u == UnitSystem.IMPERIAL
+    val b = s.barbell
+    val unit = dev.gritmark.core.units.Units.weightUnit(u)
+    var bar by remember(b.barKg, u) { mutableStateOf(Format.number(dev.gritmark.core.units.Units.weightFromKg(b.bar(imperial), u), 2)) }
+    var scheme by remember(b.warmups) { mutableStateOf(dev.gritmark.workout.data.BarbellMath.schemeText(b.warmups)) }
+    val schemeOk = dev.gritmark.workout.data.BarbellMath.parseScheme(scheme) != null
+    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.OutlinedTextField(
+            bar, { t -> bar = t; t.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { vm.setBarbell(b.copy(barKg = dev.gritmark.core.units.Units.weightToKg(it, u))) } },
+            label = { Text("Bar weight ($unit)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        )
+        Text("Plates you have ($unit, pairs)", style = MaterialTheme.typography.labelLarge)
+        val sizes = if (imperial) dev.gritmark.workout.data.BarbellSetup.LB_PLATES + listOf(1.25) else dev.gritmark.workout.data.BarbellSetup.KG_PLATES + listOf(0.5)
+        val have = b.plates(imperial).map { Math.round(dev.gritmark.core.units.Units.weightFromKg(it, u) * 100) / 100.0 }.toSet()
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            sizes.forEach { p ->
+                androidx.compose.material3.FilterChip(p in have, {
+                    val next = (if (p in have) have - p else have + p).filter { it > 0 }
+                    if (next.isNotEmpty()) vm.setBarbell(b.copy(platesKg = next.map { dev.gritmark.core.units.Units.weightToKg(it, u) }))
+                }, { Text(Format.number(p, 2)) })
+            }
+        }
+        androidx.compose.material3.OutlinedTextField(
+            scheme, { t -> scheme = t; dev.gritmark.workout.data.BarbellMath.parseScheme(t)?.let { vm.setBarbell(b.copy(warmups = it)) } },
+            label = { Text("Warm-up ramp") }, isError = !schemeOk, modifier = Modifier.fillMaxWidth(),
+            supportingText = { Text("Percent of the first working set × reps; \"bar\" is the empty bar. Used by Add warm-ups.") },
+        )
+    }
 }
