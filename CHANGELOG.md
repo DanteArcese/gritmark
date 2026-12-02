@@ -3,6 +3,20 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.27 — Training plan in your calendar (#31)
+- Settings → Calendar sync (off by default): the active plan's sessions go into a calendar on the
+  phone you pick (a Google calendar shows them in Google Calendar; or create a "Gritmark" calendar
+  on the phone). Calendar permission is asked for only when you turn it on.
+- Times per session type (lifts 6:00 PM / 1 h, runs 7:00 AM / 30 min by default), per-weekday
+  overrides, and runs as long as their run workout or pace plan. Events list the routine's
+  exercises or the run's steps and link back to Gritmark (today's session starts; other days open
+  the plan week).
+- Kept in step automatically: edits, re-imports, deloads and other week changes, switching or
+  deleting the plan, skipped sessions (removed) and done ones (✓). Only events Gritmark created
+  are ever changed; turning sync off can remove the upcoming ones, and "Remove all Gritmark
+  events" clears them.
+- No calendar access needed for the alternative: Training plans → ⋮ → Export to calendar (.ics).
+
 ## 0.26 — Automatic warm-ups per exercise (#28)
 - Routine exercises can have warm-ups: off, the Settings ramp, or a custom ramp such as
   `bar×10, 60%×5, 80%×2`. They're added when the workout starts and redone if you change set 1's

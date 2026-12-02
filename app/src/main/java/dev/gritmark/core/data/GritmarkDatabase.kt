@@ -61,8 +61,10 @@ import dev.gritmark.workout.data.WorkoutSet
         dev.gritmark.activity.workout.RunWorkout::class,
         // Body measurements (v10)
         dev.gritmark.core.body.BodyMeasurement::class,
+        // Calendar sync (v14)
+        dev.gritmark.plan.calendar.CalendarEventLink::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -80,6 +82,8 @@ import dev.gritmark.workout.data.WorkoutSet
         AutoMigration(from = 11, to = 12),
         // Automatic warm-ups; bar weight per exercise
         AutoMigration(from = 12, to = 13),
+        // Calendar event ids written by plan sync
+        AutoMigration(from = 13, to = 14),
     ],
 )
 @TypeConverters(Converters::class)
@@ -94,4 +98,5 @@ abstract class GritmarkDatabase : RoomDatabase() {
     abstract fun plannedRouteDao(): PlannedRouteDao
     abstract fun planDao(): PlanDao
     abstract fun runWorkoutDao(): dev.gritmark.activity.workout.RunWorkoutDao
+    abstract fun calendarEventDao(): dev.gritmark.plan.calendar.CalendarEventDao
 }

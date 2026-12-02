@@ -120,7 +120,7 @@ fun NavController.go(route: Any) = navigate(route) { launchSingleTop = true }
 // ---------------------------------------------------------------- plans list
 
 @HiltViewModel
-class PlansViewModel @Inject constructor(private val repo: PlanRepository) : ViewModel() {
+class PlansViewModel @Inject constructor(private val repo: PlanRepository, private val calendar: dev.gritmark.plan.calendar.CalendarSync) : ViewModel() {
     val plans = repo.observePlans().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun create(then: (Long) -> Unit) = viewModelScope.launch {
         val next = LocalDate.now().with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY))
@@ -130,6 +130,9 @@ class PlansViewModel @Inject constructor(private val repo: PlanRepository) : Vie
     fun delete(p: TrainingPlan) = viewModelScope.launch { repo.deletePlan(p.id) }
     fun export(id: Long, out: java.io.OutputStream?, done: (String) -> Unit) = viewModelScope.launch {
         done(runCatching { out!!.use { o -> o.write(repo.exportPlan(id)!!.toByteArray()) } }.fold({ "Plan exported" }, { "Export failed: ${it.message}" }))
+    }
+    fun exportIcs(id: Long, out: java.io.OutputStream?, done: (String) -> Unit) = viewModelScope.launch {
+        done(runCatching { out!!.use { o -> o.write(calendar.ics(id)!!.toByteArray()) } }.fold({ "Calendar file saved. Open it with your calendar app to add the sessions." }, { "Export failed: ${it.message}" }))
     }
 }
 
@@ -143,6 +146,9 @@ fun PlansScreen(nav: NavController, vm: PlansViewModel = hiltViewModel()) {
     var confirmDelete by remember { mutableStateOf<TrainingPlan?>(null) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.export(exportId, context.contentResolver.openOutputStream(uri)) { m -> scope.launch { snackbar.showSnackbar(m) } }
+    }
+    val icsExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        if (uri != null) vm.exportIcs(exportId, context.contentResolver.openOutputStream(uri)) { m -> scope.launch { snackbar.showSnackbar(m) } }
     }
     Scaffold(
         topBar = { BackTopBar("Training plans", { nav.popBackStack() }) { TextButton(onClick = { nav.navigate(PlanImportRoute) }) { Text("Import") } } },
@@ -172,6 +178,7 @@ fun PlansScreen(nav: NavController, vm: PlansViewModel = hiltViewModel()) {
                                 DropdownMenuItem({ Text(if (pl.active) "Deactivate" else "Make active") }, onClick = { menu = false; vm.setActive(pl, !pl.active) })
                                 DropdownMenuItem({ Text("Week view") }, onClick = { menu = false; nav.navigate(PlanWeekRoute(pl.id)) })
                                 DropdownMenuItem({ Text("Export") }, onClick = { menu = false; exportId = pl.id; exporter.launch("${pl.name.replace(Regex("[^A-Za-z0-9]+"), "-").lowercase()}.json") })
+                                DropdownMenuItem({ Text("Export to calendar (.ics)") }, onClick = { menu = false; exportId = pl.id; icsExporter.launch("${pl.name.replace(Regex("[^A-Za-z0-9]+"), "-").lowercase()}.ics") })
                                 DropdownMenuItem({ Text("Delete") }, onClick = { menu = false; confirmDelete = pl })
                             }
                         }

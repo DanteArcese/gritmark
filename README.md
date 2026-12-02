@@ -44,6 +44,8 @@ No account. No server. No ads.
   week view shows what's done or missed ([format](docs/PLAN_FORMAT.md))
 - 🔔 **Reminders** – train (today's plan session), missed-session nudge, weigh-in, food log and
   weekly goal at risk; all optional and quiet once done
+- 📅 **Plan in your calendar** – optional sync of the active plan's sessions to a calendar on the
+  phone (Google Calendar included, via Android), kept up to date; or export an .ics file
 - 🏆 **Records & charts** – heaviest set, estimated 1RM, rep records and volume over time
 
 **Move** — GPS tracking for runs, rides, walks and hikes

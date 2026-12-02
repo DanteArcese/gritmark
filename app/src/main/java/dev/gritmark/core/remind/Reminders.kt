@@ -58,7 +58,11 @@ enum class ReminderType(val channel: String, val channelName: String, val descri
 }
 
 /** What a reminder notification, launcher shortcut or widget button opens. */
-enum class ReminderLink { TODAY, TRAIN, PLAN_SESSION, EAT, WEIGH_IN, LOG_FOOD, START_RUN, START_WORKOUT }
+enum class ReminderLink {
+    TODAY, TRAIN, PLAN_SESSION, EAT, WEIGH_IN, LOG_FOOD, START_RUN, START_WORKOUT,
+    /** A calendar event's link to a session on another day: opens that plan week. */
+    PLAN_DAY,
+}
 
 data class ReminderMessage(val title: String, val text: String, val link: ReminderLink, val sessionId: Long? = null)
 

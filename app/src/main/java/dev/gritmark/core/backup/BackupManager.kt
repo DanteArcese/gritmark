@@ -32,15 +32,25 @@ class BackupManager @Inject constructor(
     suspend fun backup(out: OutputStream) = withContext(Dispatchers.IO) {
         // Fold the write-ahead log into the main file so one file holds everything.
         db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
-        ZipOutputStream(out.buffered()).use { zip ->
-            zip.putNextEntry(ZipEntry(ENTRY_DB)); dbFile.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-            if (settingsFile.exists()) {
-                zip.putNextEntry(ZipEntry(ENTRY_SETTINGS)); settingsFile.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-            }
-            zip.putNextEntry(ZipEntry(ENTRY_INFO))
-            zip.write("gritmark-backup\nschema=${CURRENT_VERSION}\ncreated=${System.currentTimeMillis()}\n".toByteArray())
-            zip.closeEntry()
+        // Zip a copy without the device-specific calendar event ids (#31).
+        val copy = File(context.cacheDir, "backup-${System.nanoTime()}.db")
+        try {
+            dbFile.copyTo(copy, overwrite = true)
+            dropDeviceOnlyRows(copy)
+            ZipOutputStream(out.buffered()).use { zip -> writeEntries(zip, copy) }
+        } finally {
+            listOf("", "-wal", "-shm", "-journal").forEach { File(copy.path + it).delete() }
         }
+    }
+
+    private fun writeEntries(zip: ZipOutputStream, db: File) {
+        zip.putNextEntry(ZipEntry(ENTRY_DB)); db.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+        if (settingsFile.exists()) {
+            zip.putNextEntry(ZipEntry(ENTRY_SETTINGS)); settingsFile.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
+        }
+        zip.putNextEntry(ZipEntry(ENTRY_INFO))
+        zip.write("gritmark-backup\nschema=${CURRENT_VERSION}\ncreated=${System.currentTimeMillis()}\n".toByteArray())
+        zip.closeEntry()
     }
 
     /**
@@ -56,6 +66,7 @@ class BackupManager @Inject constructor(
             if (version > CURRENT_VERSION) throw BackupException("This backup is from a newer version of Gritmark. Update the app first.")
             db.close()
             listOf("", "-wal", "-shm", "-journal").forEach { File(dbFile.path + it).delete() }
+            dropDeviceOnlyRows(newDb)
             newDb.copyTo(dbFile, overwrite = true)
             files[ENTRY_SETTINGS]?.let { it.copyTo(settingsFile.apply { parentFile?.mkdirs() }, overwrite = true) }
         } finally {
@@ -70,7 +81,18 @@ class BackupManager @Inject constructor(
         const val ENTRY_INFO = "backup.txt"
         val CURRENT_VERSION: Int get() = SCHEMA_VERSION
         /** Keep in sync with @Database(version = …). Checked by BackupTest. */
-        const val SCHEMA_VERSION = 13
+        const val SCHEMA_VERSION = 14
+
+        /** Calendar event ids point into one phone's calendar; they never travel with a backup. */
+        internal fun dropDeviceOnlyRows(f: File) {
+            runCatching {
+                android.database.sqlite.SQLiteDatabase.openDatabase(f.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { db ->
+                    db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'calendar_events'", null).use { c ->
+                        if (c.moveToFirst()) db.execSQL("DELETE FROM calendar_events")
+                    }
+                }
+            }
+        }
 
         internal fun unzip(input: InputStream, dir: File): Map<String, File> {
             val out = HashMap<String, File>()

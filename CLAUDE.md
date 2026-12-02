@@ -43,6 +43,10 @@ with Claude Code, one milestone at a time.
   approved by the owner 2026-11-30: **Photon** (photon.komoot.io, place search; sends only the
   typed text and map centre) and **BRouter** (brouter.de, snap to roads/paths; sends only the two
   points being joined). Both key-free, with a descriptive User-Agent.
+- Calendar sync (#31, opt-in): plan sessions are written to the phone's calendar through
+  Android's `CalendarContract` provider (`plan/calendar/`). Gritmark makes no network call for it;
+  Android syncs a Google calendar itself. Only plan/session details go into events, never food,
+  body or location data.
 - Releases: `.github/workflows/release.yml` publishes a signed APK to GitHub Releases on every
   push to `main`; the in-app updater (`core/update/`) installs it. Update checks only call
   `api.github.com` / GitHub release downloads and send no user data.

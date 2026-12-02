@@ -45,6 +45,20 @@ class BackupTest {
         reopened.close()
     }
 
+    @Test fun backupLeavesOutCalendarEventIds() = runBlocking {
+        val db = open()
+        db.calendarEventDao().upsert(listOf(dev.gritmark.plan.calendar.CalendarEventLink(7, "1@2026-12-07", 3, "ab")))
+        db.bodyWeightDao().insert(BodyWeightEntry(timestamp = 1, weightKg = 80.0))
+        val zip = ByteArrayOutputStream().also { BackupManager(ctx, db).backup(it) }.toByteArray()
+        // The live database keeps its rows; the backup has none.
+        assertEquals(1, db.calendarEventDao().all().size)
+        BackupManager(ctx, db).restore(ByteArrayInputStream(zip))
+        val reopened = open()
+        assertEquals(emptyList<Any>(), reopened.calendarEventDao().all())
+        assertEquals(listOf(80.0), reopened.bodyWeightDao().observeAll().first().map { it.weightKg })
+        reopened.close()
+    }
+
     @Test fun rejectsNonBackups() = runBlocking {
         val db = open()
         val junk = ByteArrayOutputStream().also { o ->

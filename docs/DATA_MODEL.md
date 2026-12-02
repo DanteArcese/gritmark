@@ -19,6 +19,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 11 | routine_exercises.targetWeightKg / targetPct1Rm; routine_set_targets.weightKg / pct1Rm |
 | 12 | activities.indoor |
 | 13 | exercises.usesBar / barKg; routine_exercises.warmups; workout_exercises.warmups |
+| 14 | calendar_events (plan → device calendar sync; emptied in backups) |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -153,3 +154,11 @@ Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
 - **Too fast**: losing more than 1 lb (0.454 kg) a week while maintaining or gaining, or on a
   slow cut (≤ 1 lb/week) faster than 1.5× the planned rate.
 
+## Calendar sync (#31)
+- **CalendarEventLink** (`calendar_events`): eventId (the phone calendar provider's id, primary
+  key), key (`sessionId@date`), calendarId, hash of what was written. Lets a sync update or
+  delete only what changed. The events themselves also carry Gritmark's package name and a
+  `gritmark://plan/session/{id}?date=…` link (CUSTOM_APP_PACKAGE / CUSTOM_APP_URI), which is how
+  they are recognised; updates and deletes require that marker. Device-specific: backups empty
+  this table, and the sync settings (`CalendarPrefs`: calendar id, times, per-weekday overrides)
+  live in their own DataStore file (`calendar_sync`) that isn't backed up.
