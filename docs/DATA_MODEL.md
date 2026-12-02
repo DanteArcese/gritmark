@@ -159,6 +159,7 @@ Liquids from branded databases are listed in ml; Gritmark treats 1 ml ≈ 1 g.
   key), key (`sessionId@date`), calendarId, hash of what was written. Lets a sync update or
   delete only what changed. The events themselves also carry Gritmark's package name and a
   `gritmark://plan/session/{id}?date=…` link (CUSTOM_APP_PACKAGE / CUSTOM_APP_URI), which is how
-  they are recognised; updates and deletes require that marker. Device-specific: backups empty
+  they are recognised; updates and deletes require that marker or, because Google's sync adapter
+  can drop those columns, the "Open in Gritmark: gritmark://plan/session/…" link in the description. Device-specific: backups empty
   this table, and the sync settings (`CalendarPrefs`: calendar id, times, per-weekday overrides)
   live in their own DataStore file (`calendar_sync`) that isn't backed up.

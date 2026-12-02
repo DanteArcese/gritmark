@@ -74,13 +74,16 @@ class AndroidCalendarStore @Inject constructor(@ApplicationContext private val c
         }.orEmpty().sortedWith(compareBy({ !it.writable }, { it.account.lowercase() }, { !it.isPrimary }, { it.name.lowercase() }))
     }
 
+    /** Gritmark's events: marked with its package, or (when a sync adapter dropped that) with its link in the description. */
+    private val ours = "(${Events.CUSTOM_APP_PACKAGE} = ? OR ${Events.DESCRIPTION} LIKE ?)"
+    private fun oursArgs() = arrayOf(pkg, "%" + PlanEvents.DESCRIPTION_MARK + "%")
+
     override fun ours(): List<KnownEvent> {
-        val cols = arrayOf(Events._ID, Events.CALENDAR_ID, Events.CUSTOM_APP_URI)
-        val sel = "${Events.CUSTOM_APP_PACKAGE} = ? AND ${Events.DELETED} = 0"
-        return resolver.query(Events.CONTENT_URI, cols, sel, arrayOf(pkg), null)?.use { c ->
+        val cols = arrayOf(Events._ID, Events.CALENDAR_ID, Events.CUSTOM_APP_URI, Events.DESCRIPTION)
+        return resolver.query(Events.CONTENT_URI, cols, "$ours AND ${Events.DELETED} = 0", oursArgs(), null)?.use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    val key = PlanEvents.keyFrom(c.getString(2)) ?: continue
+                    val key = PlanEvents.keyFrom(c.getString(2)) ?: PlanEvents.keyIn(c.getString(3)) ?: continue
                     add(KnownEvent(key, c.getLong(0), c.getLong(1), ""))
                 }
             }
@@ -103,13 +106,13 @@ class AndroidCalendarStore @Inject constructor(@ApplicationContext private val c
     override fun insert(calendarId: Long, e: PlanEvent, zone: ZoneId): Long? =
         resolver.insert(Events.CONTENT_URI, values(calendarId, e, zone))?.lastPathSegment?.toLongOrNull()
 
-    private val ourEvent = "${Events._ID} = ? AND ${Events.CUSTOM_APP_PACKAGE} = ?"
+    private val ourEvent get() = "${Events._ID} = ? AND $ours"
 
     override fun update(eventId: Long, calendarId: Long, e: PlanEvent, zone: ZoneId): Boolean =
-        resolver.update(Events.CONTENT_URI, values(calendarId, e, zone), ourEvent, arrayOf(eventId.toString(), pkg)) > 0
+        resolver.update(Events.CONTENT_URI, values(calendarId, e, zone), ourEvent, arrayOf(eventId.toString()) + oursArgs()) > 0
 
     override fun delete(eventId: Long): Boolean =
-        resolver.delete(Events.CONTENT_URI, ourEvent, arrayOf(eventId.toString(), pkg)) > 0
+        resolver.delete(Events.CONTENT_URI, ourEvent, arrayOf(eventId.toString()) + oursArgs()) > 0
 
     override fun createLocalCalendar(): Long? {
         val account = "Gritmark"
