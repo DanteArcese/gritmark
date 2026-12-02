@@ -28,7 +28,9 @@ class WorkoutRepository @Inject constructor(
     suspend fun ensureSeeded() = seedLock.withLock { ensureSeededLocked() }
 
     private suspend fun ensureSeededLocked() {
-        if (exercises.count() == 0) exercises.insertAll(SeedExercises.all)
+        if (exercises.count() == 0) { exercises.insertAll(SeedExercises.all); return }
+        val have = exercises.names().map { it.lowercase() }.toSet() // archived ones count too
+        SeedExercises.addedLater.filter { it.name.lowercase() !in have }.takeIf { it.isNotEmpty() }?.let { exercises.insertAll(it) }
     }
 
     // Exercises
@@ -150,7 +152,7 @@ class WorkoutRepository @Inject constructor(
                     targetRepsMin = pe.repsMin, targetRepsMax = pe.repsMax, restSeconds = pe.restSeconds,
                     supersetWithNext = pe.superset != null && next?.superset == pe.superset,
                     progression = pe.progression, incrementKg = pe.incrementKg,
-                    targetWeightKg = pe.weight?.kg, targetPct1Rm = pe.weight?.pct1Rm,
+                    targetWeightKg = pe.weight?.kg, targetPct1Rm = pe.weight?.pct1Rm, warmups = pe.warmups,
                 ))
                 if (pe.perSet.isNotEmpty()) routines.insertSetTargets(pe.perSet.mapIndexed { idx, t ->
                     RoutineSetTarget(routineExerciseId = itemId, setIndex = idx, repsMin = t.repsMin, repsMax = t.repsMax, rpeMin = t.rpeMin, rpeMax = t.rpeMax, amrap = t.amrap, percentOfFirst = t.percentOfFirst, weightKg = t.weightKg, pct1Rm = t.pct1Rm)
@@ -232,13 +234,28 @@ class WorkoutRepository @Inject constructor(
                 workoutId = workoutId, exerciseId = item.exercise.id, sortOrder = workouts.nextExerciseOrder(workoutId),
                 restSeconds = item.item.restSeconds, supersetWithNext = item.item.supersetWithNext,
                 suggestion = suggestion.reason.orEmpty(), deloadSuggested = stalled,
-                previousWeights = previous,
+                previousWeights = previous, warmups = item.item.warmups,
             )
         )
         workouts.insertSets(targets.mapIndexed { i, t ->
             val (kg, reps) = suggestion.sets[i]
             WorkoutSet(workoutExerciseId = weId, setIndex = i, weightKg = kg, reps = reps, targetLabel = t.label, amrap = t.amrap)
         })
+        // Warm-ups from the routine (#28); none yet if the working weight is still 0.
+        if (item.item.warmups != null) addWarmups(weId)
+    }
+
+    /**
+     * Called after a working set's weight is typed: if the exercise has automatic warm-ups, none of
+     * them are done yet and this is the first working set, the ramp is redone for the new weight.
+     */
+    suspend fun refreshWarmups(setId: Long, weId: Long) {
+        val we = workouts.workoutExercise(weId) ?: return
+        if (we.warmups == null) return
+        val sets = workouts.sets(weId).sortedBy { it.setIndex }
+        if (sets.any { it.isWarmup && it.completedAt != null }) return
+        if (sets.firstOrNull { !it.isWarmup }?.id != setId) return
+        addWarmups(weId)
     }
 
     /** The workout's routine item for [exerciseId], if this workout came from a routine that has it. */
@@ -303,7 +320,7 @@ class WorkoutRepository @Inject constructor(
      * Barbell lifts round to loadable plates and start with the empty bar; others round to
      * 2.5 kg / 5 lb. Returns how many were added (0 when the working weight is still 0).
      */
-    suspend fun addWarmups(weId: Long): Int = db.withTransaction {
+    suspend fun addWarmups(weId: Long, scheme: List<WarmupStep>? = null): Int = db.withTransaction {
         val we = workouts.workoutExercise(weId) ?: return@withTransaction 0
         val ex = exercises.get(we.exerciseId) ?: return@withTransaction 0
         val s = settings.settings.first()
@@ -311,9 +328,10 @@ class WorkoutRepository @Inject constructor(
         workouts.sets(weId).filter { it.isWarmup && it.completedAt == null }.forEach { workouts.deleteSet(it) }
         val sets = workouts.sets(weId).sortedBy { it.setIndex }
         val work = sets.firstOrNull { !it.isWarmup }?.weightKg ?: 0.0
-        val barbell = ex.equipment == "Barbell"
+        // Barbells and bar machines (Smith) start with the empty bar and round to loadable plates.
+        val bar = if (Warmups.usesBar(ex)) ex.barKg ?: s.barbell.bar(imperial) else null
         val ramp = BarbellMath.warmups(
-            work, s.barbell.warmups, if (barbell) s.barbell.bar(imperial) else null, s.barbell.plates(imperial),
+            work, scheme ?: Warmups.scheme(we.warmups, s.barbell.warmups) ?: s.barbell.warmups, bar, s.barbell.plates(imperial),
             if (imperial) 5 * Progression.LB else 2.5,
         )
         if (ramp.isEmpty()) return@withTransaction 0

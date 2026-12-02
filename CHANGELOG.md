@@ -3,6 +3,16 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.26 — Automatic warm-ups per exercise (#28)
+- Routine exercises can have warm-ups: off, the Settings ramp, or a custom ramp such as
+  `bar×10, 60%×5, 80%×2`. They're added when the workout starts and redone if you change set 1's
+  weight before warming up.
+- Routine and plan JSON: `"warmups": true` or a ramp string; previews flag bad ramps; export and
+  re-import keep them.
+- Smith machine squat, bench press, RDL and calf raise in the library; any exercise can be marked
+  "Loaded on a bar" with its own bar weight, so warm-ups start with the empty bar and the plate
+  calculator works.
+
 ## 0.25 — Pace plans (#26)
 - Pace plans: a distance, a goal time and target splits (even, negative or your own, per km or
   mile), made in the app, from the running goal, or imported as JSON.

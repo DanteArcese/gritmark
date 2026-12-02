@@ -51,7 +51,7 @@ any plan from the same screen.
 | `sessions[].title`, `description` | Free text shown on Today and in the week view |
 | `sessions[].week` | Only in that week. Omit (or `"all"`) for every week |
 | `sessions[].weeks` | Several specific weeks: `[1, 2, 3]` or `"1-4"` |
-| `routines` | Optional routine definitions, same format as [ROUTINE_FORMAT.md](ROUTINE_FORMAT.md), including starting `weight`s |
+| `routines` | Optional routine definitions, same format as [ROUTINE_FORMAT.md](ROUTINE_FORMAT.md), including starting `weight`s and `warmups` |
 | `runWorkouts` | Optional run workout definitions, same format as [RUN_WORKOUT_FORMAT.md](RUN_WORKOUT_FORMAT.md) |
 
 **How weeks combine:** each day shows its every-week sessions, but a session with a `week` (or

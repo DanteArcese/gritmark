@@ -73,7 +73,7 @@ class RoutineExerciseEditViewModel @Inject constructor(
     val itemId = handle.toRoute<RoutineExerciseEditRoute>().itemId
     val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
     suspend fun load(): RoutineExerciseWithExercise = repo.observeRoutineItem(itemId).filterNotNull().first()
-    fun save(row: RoutineExerciseWithExercise, perSet: List<SetTarget>, simple: Triple<Int, Int, Int>, rest: Int, rule: ProgressionRule, incrementKg: Double?, superset: Boolean, weight: dev.gritmark.workout.data.TargetWeight?, then: () -> Unit) =
+    fun save(row: RoutineExerciseWithExercise, perSet: List<SetTarget>, simple: Triple<Int, Int, Int>, rest: Int, rule: ProgressionRule, incrementKg: Double?, superset: Boolean, weight: dev.gritmark.workout.data.TargetWeight?, warmups: String?, then: () -> Unit) =
         viewModelScope.launch {
             val (sets, min, max) = simple
             repo.saveRoutineItem(
@@ -81,7 +81,7 @@ class RoutineExerciseEditViewModel @Inject constructor(
                     targetSets = if (perSet.isEmpty()) sets else perSet.size,
                     targetRepsMin = perSet.firstOrNull()?.repsMin ?: min, targetRepsMax = perSet.firstOrNull()?.repsMax ?: max,
                     restSeconds = rest, progression = rule, incrementKg = incrementKg, supersetWithNext = superset,
-                    targetWeightKg = weight?.kg, targetPct1Rm = weight?.pct1Rm,
+                    targetWeightKg = weight?.kg, targetPct1Rm = weight?.pct1Rm, warmups = warmups,
                 ),
                 perSet,
             )
@@ -120,6 +120,10 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
     val imperial = u == UnitSystem.IMPERIAL
     var weight by remember(r) { mutableStateOf(dev.gritmark.workout.data.TargetWeights.editText(r.item.targetWeightKg, r.item.targetPct1Rm, imperial)) }
     val weightOk = weight.isBlank() || dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial) != null
+    // Warm-ups (#28): 0 off, 1 Settings' ramp, 2 custom ramp.
+    var warmMode by remember(r) { mutableStateOf(when (r.item.warmups) { null -> 0; dev.gritmark.workout.data.Warmups.DEFAULT -> 1; else -> 2 }) }
+    var warmText by remember(r) { mutableStateOf(r.item.warmups?.takeIf { it != dev.gritmark.workout.data.Warmups.DEFAULT } ?: dev.gritmark.workout.data.BarbellMath.schemeText(settings.barbell.warmups)) }
+    val warmOk = warmMode != 2 || dev.gritmark.workout.data.BarbellMath.parseScheme(warmText)?.isNotEmpty() == true
     val rows = remember(r) { mutableStateListOf<SetRowState>().apply { r.setTargets.sortedBy { it.setIndex }.forEach { add(SetRowState(it.toTarget(), imperial)) } } }
     var perSet by remember(r) { mutableStateOf(r.setTargets.isNotEmpty()) }
     var sets by remember(r) { mutableStateOf(r.item.targetSets.toString()) }
@@ -183,6 +187,20 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
                 label = { Text("Starting weight (${Units.weightUnit(u)}, or e.g. 75%)") },
                 supportingText = { Text("Used the first time, before there's history to progress from. 75% means 75% of your estimated 1RM.") },
             )
+            Text("Warm-ups", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(warmMode == 0, { warmMode = 0 }, { Text("Off") })
+                FilterChip(warmMode == 1, { warmMode = 1 }, { Text("Settings ramp") })
+                FilterChip(warmMode == 2, { warmMode = 2 }, { Text("Custom") })
+            }
+            if (warmMode == 2) OutlinedTextField(
+                warmText, { warmText = it }, singleLine = true, isError = !warmOk, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Ramp, e.g. bar×10, 60%×5, 80%×2") },
+            )
+            if (warmMode != 0) Text(
+                "Added automatically when a workout starts from this routine, and redone if you change set 1's weight before warming up.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             IntField("Rest between sets (seconds)", rest, Modifier.fillMaxWidth()) { rest = it }
 
             Text("Progression", style = MaterialTheme.typography.titleSmall)
@@ -212,13 +230,14 @@ fun RoutineExerciseEditScreen(nav: NavController, vm: RoutineExerciseEditViewMod
             }
             val targets = rows.mapNotNull { it.toTarget() }
             val ok = (if (perSet) targets.size == rows.size && targets.isNotEmpty() else (sets.toIntOrNull() ?: 0) in 1..20 && (min.toIntOrNull() ?: 0) >= 1 && (max.toIntOrNull() ?: 0) >= (min.toIntOrNull() ?: 99)) &&
-                (rest.toIntOrNull() ?: -1) in 0..900 && weightOk
+                (rest.toIntOrNull() ?: -1) in 0..900 && weightOk && warmOk
             Button(enabled = ok, onClick = {
                 vm.save(
                     r, if (perSet) targets else emptyList(),
                     Triple(sets.toIntOrNull() ?: 3, min.toIntOrNull() ?: 8, max.toIntOrNull() ?: 12), rest.toInt(), rule,
                     increment.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { Units.weightToKg(it, u) }, superset,
                     dev.gritmark.workout.data.TargetWeights.fromEditText(weight, imperial),
+                    when (warmMode) { 0 -> null; 1 -> dev.gritmark.workout.data.Warmups.DEFAULT; else -> dev.gritmark.workout.data.Warmups.normalize(warmText).first },
                 ) { nav.popBackStack() }
             }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
         }

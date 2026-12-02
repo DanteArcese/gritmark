@@ -147,7 +147,7 @@ fun RoutineImportScreen(nav: NavController, vm: RoutineImportViewModel = hiltVie
                             val reps = if (e.repsMin == e.repsMax) "${e.repsMin}" else "${e.repsMin}–${e.repsMax}"
                             val isNew = e.name in unmatched
                             Text(
-                                "${e.name} · ${e.sets} × $reps${dev.gritmark.workout.data.TargetWeights.summary(e.weight?.kg, e.weight?.pct1Rm, e.perSet, imperial)} · ${e.restSeconds}s" + if (isNew) "  (new custom exercise)" else "",
+                                "${e.name} · ${e.sets} × $reps${dev.gritmark.workout.data.TargetWeights.summary(e.weight?.kg, e.weight?.pct1Rm, e.perSet, imperial)} · ${e.restSeconds}s" + (if (e.warmups != null) " · warm-ups" else "") + if (isNew) "  (new custom exercise)" else "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (isNew) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                             )

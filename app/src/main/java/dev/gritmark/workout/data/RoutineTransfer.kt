@@ -28,6 +28,8 @@ data class PlannedExercise(
     val superset: String? = null,
     /** Starting weight for sets without their own (kg or fraction of 1RM). */
     val weight: TargetWeight? = null,
+    /** Automatic warm-ups (#28): null = off, [Warmups.DEFAULT], or a scheme like "bar×10, 60%×5". */
+    val warmups: String? = null,
 )
 
 data class ParseResult(val routines: List<PlannedRoutine>, val problems: List<String>)
@@ -92,6 +94,12 @@ object RoutineTransfer {
             incrementKg = o.str("increment")?.let(::weightKg),
             superset = o.str("superset")?.trim()?.takeIf { it.isNotEmpty() && it != "false" },
             weight = weight,
+            warmups = o["warmups"]?.let { w ->
+                val raw = (w as? JsonPrimitive)?.content
+                val (v, ok) = Warmups.normalize(raw)
+                if (!ok) problems += "$where: couldn't read warmups \"$raw\" (use true, or a ramp like \"bar×10, 60%×5, 80%×2\"); left off."
+                v
+            },
         )
     }
 
@@ -191,6 +199,7 @@ object RoutineTransfer {
                                         }
                                     })
                                     TargetWeights.format(i.targetWeightKg, i.targetPct1Rm, imperial)?.let { put("weight", it) }
+                                    i.warmups?.let { w -> if (w == Warmups.DEFAULT) put("warmups", true) else put("warmups", w) }
                                     put("rest", i.restSeconds)
                                     if (i.progression != ProgressionRule.NONE) put("progression", if (i.progression == ProgressionRule.DOUBLE) "double" else "top_set")
                                     i.incrementKg?.let { put("increment", Math.round(it * 1000) / 1000.0) }

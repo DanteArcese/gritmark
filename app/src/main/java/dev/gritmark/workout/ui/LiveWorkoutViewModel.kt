@@ -57,7 +57,10 @@ class LiveWorkoutViewModel @Inject constructor(
     fun saveEdits(id: Long, then: (Boolean) -> Unit) = viewModelScope.launch { val kept = repo.saveEdits(id); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then(kept) } }
     fun deleteWorkout(id: Long, then: () -> Unit) = viewModelScope.launch { repo.deleteWorkout(id); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then() } }
 
-    fun setWeight(s: WorkoutSet, kg: Double) = viewModelScope.launch { repo.setWeight(s.id, kg) }
+    fun setWeight(s: WorkoutSet, kg: Double) = viewModelScope.launch {
+        repo.setWeight(s.id, kg)
+        if (!s.isWarmup) repo.refreshWarmups(s.id, s.workoutExerciseId) // automatic warm-ups follow set 1 (#28)
+    }
     fun setReps(s: WorkoutSet, reps: Int) = viewModelScope.launch { repo.setReps(s.id, reps) }
     fun setRpe(s: WorkoutSet, rpe: Double?) = viewModelScope.launch { repo.setRpe(s.id, rpe) }
     fun setWarmup(s: WorkoutSet, warm: Boolean) = viewModelScope.launch { repo.setWarmup(s.id, warm) }
