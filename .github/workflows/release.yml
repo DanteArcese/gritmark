@@ -42,7 +42,8 @@ jobs:
   release:
     name: Signed release
     needs: test
-    if: github.event_name != 'pull_request'
+    # Publish only from main (pushes and manual runs alike); PRs and other branches are only tested.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
