@@ -1,10 +1,12 @@
 name: Build & release
 
-# Every push to main (and Claude Code working branches) is tested; if the tests pass, a signed
-# APK is published as a GitHub Release. The app's built-in updater installs the newest release.
+# Pull requests are tested; every push to main is tested and, if the tests pass, published as a
+# signed APK in GitHub Releases, which the app's built-in updater installs. Work branches aren't
+# built on push: their changes reach main through a PR (tested there), so building them too
+# only published duplicate releases of the same commit.
 on:
   push:
-    branches: [main, "ccr-**"]
+    branches: [main]
     paths-ignore: ["**.md", "docs/**", "fastlane/**", "assets/readme/**", ".github/ISSUE_TEMPLATE/**"]
   pull_request:
   workflow_dispatch:
