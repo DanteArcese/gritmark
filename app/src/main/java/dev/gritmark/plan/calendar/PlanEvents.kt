@@ -93,6 +93,20 @@ object PlanEvents {
         return runCatching { key(id, LocalDate.parse(date)) }.getOrNull()
     }
 
+    /** Every event description ends with this, followed by the rest of the link. */
+    const val DESCRIPTION_MARK = "Open in Gritmark: $SCHEME://plan/session/"
+
+    /**
+     * Key from a Gritmark link anywhere in [text] (an event description). Calendar sync adapters,
+     * Google's included, may not keep CUSTOM_APP_PACKAGE / CUSTOM_APP_URI, but they keep the
+     * description, so this is how events are still recognised as Gritmark's.
+     */
+    fun keyIn(text: String?): String? {
+        val m = Regex(Regex.escape(DESCRIPTION_MARK) + "(\\d+)\\?date=(\\d{4}-\\d{2}-\\d{2})").find(text ?: return null) ?: return null
+        val id = m.groupValues[1].toLongOrNull() ?: return null
+        return runCatching { key(id, LocalDate.parse(m.groupValues[2])) }.getOrNull()
+    }
+
     /** Same wording as the week view: routine name, plus a week note such as "Deload". */
     fun title(s: PlanSession, routineName: String?, run: RunInfo?): String = when (s.kind) {
         SessionKind.LIFT -> (routineName ?: s.title.ifBlank { "Lift" }) +

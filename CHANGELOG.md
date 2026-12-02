@@ -3,6 +3,12 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.27.1 — Calendar sync fixes
+- Gritmark's events are now also recognised by the Gritmark link in their description. Google's
+  calendar sync can drop the hidden app marker, which left events behind (and duplicated them on
+  later syncs). The next sync, or "Remove all Gritmark events", now clears those leftovers.
+- The calendar picker lists every calendar on the phone and says why one can't be used.
+
 ## 0.27 — Training plan in your calendar (#31)
 - Settings → Calendar sync (off by default): the active plan's sessions go into a calendar on the
   phone you pick (a Google calendar shows them in Google Calendar; or create a "Gritmark" calendar
