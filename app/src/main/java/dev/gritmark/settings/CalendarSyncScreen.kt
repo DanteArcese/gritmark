@@ -111,7 +111,7 @@ fun CalendarSyncScreen(onBack: () -> Unit, vm: CalendarSyncViewModel = hiltViewM
         if (granted) { vm.refreshCalendars(); choosing = true }
     }
     LaunchedEffect(granted) { if (granted) vm.refreshCalendars() }
-    val chosen = calendars.firstOrNull { it.id == prefs.calendarId }
+    val chosen = calendars.firstOrNull { it.id == prefs.calendarId && it.writable }
 
     Scaffold(topBar = { BackTopBar("Calendar sync", onBack) }) { p ->
         Column(Modifier.fillMaxSize().padding(p).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -201,12 +201,24 @@ fun CalendarSyncScreen(onBack: () -> Unit, vm: CalendarSyncViewModel = hiltViewM
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 calendars.forEach { c ->
-                    Row(Modifier.fillMaxWidth().clickable { vm.pick(c.id); choosing = false }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(c.id == prefs.calendarId, { vm.pick(c.id); choosing = false })
-                        Text(label(c))
+                    val note = calendarNote(c)
+                    Row(
+                        Modifier.fillMaxWidth().then(if (c.writable) Modifier.clickable { vm.pick(c.id); choosing = false } else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(c.id == prefs.calendarId, { vm.pick(c.id); choosing = false }, enabled = c.writable)
+                        Column {
+                            Text(label(c), color = if (c.writable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-                if (calendars.isEmpty()) Text("No calendars you can write to were found.")
+                if (calendars.none { it.writable }) Text("No calendars you can add events to were found.")
+                Text(
+                    "Missing a calendar? Android only shares calendars that are synced to this phone: in Google Calendar, Settings → the calendar → Sync. " +
+                        "Calendars shared with you need \"Make changes to events\" access.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (calendars.none { it.isLocal && it.name == "Gritmark" }) TextButton(onClick = { vm.createLocal(); choosing = false }) { Text("Create a \"Gritmark\" calendar on this phone") }
                 Text("A Google calendar shows the sessions in Google Calendar everywhere; a calendar on this phone keeps them here only.", style = MaterialTheme.typography.bodySmall)
             }
@@ -254,4 +266,17 @@ fun CalendarSyncScreen(onBack: () -> Unit, vm: CalendarSyncViewModel = hiltViewM
     }
 }
 
-private fun label(c: DeviceCalendar) = if (c.isLocal || c.account.isBlank() || c.account == c.name) c.name + (if (c.isLocal) " (this phone)" else "") else "${c.name} · ${c.account}"
+private fun label(c: DeviceCalendar) = when {
+    c.isLocal -> c.name + " (this phone)"
+    c.isPrimary -> "My calendar · ${c.account}"
+    c.account.isBlank() || c.account == c.name -> c.name
+    else -> "${c.name} · ${c.account}"
+}
+
+/** Why a calendar can't be picked, or what to know before picking it. */
+private fun calendarNote(c: DeviceCalendar): String? = when {
+    !c.writable -> "View-only: can't add events"
+    !c.synced && !c.isLocal -> "Not synced: events would stay on this phone"
+    !c.visible -> "Hidden in your calendar app"
+    else -> null
+}

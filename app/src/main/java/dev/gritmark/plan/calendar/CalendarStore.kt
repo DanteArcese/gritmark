@@ -11,13 +11,28 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class DeviceCalendar(val id: Long, val name: String, val account: String, val accountType: String, val color: Int) {
+data class DeviceCalendar(
+    val id: Long,
+    val name: String,
+    val account: String,
+    val accountType: String,
+    val color: Int,
+    /** CalendarContract access level; below CAL_ACCESS_CONTRIBUTOR events can't be added. */
+    val accessLevel: Int = CalendarContract.Calendars.CAL_ACCESS_OWNER,
+    /** Shown in calendar apps (unticked calendars are still writable). */
+    val visible: Boolean = true,
+    /** Synced with its account; off means events stay on this phone. */
+    val synced: Boolean = true,
+) {
     val isLocal get() = accountType == CalendarContract.ACCOUNT_TYPE_LOCAL
+    val writable get() = accessLevel >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+    /** Google names an account's main calendar after the address. */
+    val isPrimary get() = !isLocal && name.equals(account, ignoreCase = true)
 }
 
 /** The phone's calendars, as far as plan sync needs them. Faked in tests. */
 interface CalendarStore {
-    /** Calendars Gritmark may write events to. */
+    /** Every calendar on the phone, writable or not (see [DeviceCalendar.writable]). */
     fun calendars(): List<DeviceCalendar>
     /** Every live event carrying Gritmark's marker, in any calendar (hash unknown: ""). */
     fun ours(): List<KnownEvent>
@@ -42,13 +57,21 @@ class AndroidCalendarStore @Inject constructor(@ApplicationContext private val c
     private val pkg get() = context.packageName
 
     override fun calendars(): List<DeviceCalendar> {
-        val cols = arrayOf(Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE, Calendars.CALENDAR_COLOR)
-        val sel = "${Calendars.CALENDAR_ACCESS_LEVEL} >= ? AND ${Calendars.VISIBLE} = 1"
-        return resolver.query(Calendars.CONTENT_URI, cols, sel, arrayOf(Calendars.CAL_ACCESS_CONTRIBUTOR.toString()), null)?.use { c ->
+        val cols = arrayOf(
+            Calendars._ID, Calendars.CALENDAR_DISPLAY_NAME, Calendars.ACCOUNT_NAME, Calendars.ACCOUNT_TYPE, Calendars.CALENDAR_COLOR,
+            Calendars.CALENDAR_ACCESS_LEVEL, Calendars.VISIBLE, Calendars.SYNC_EVENTS,
+        )
+        // No filter: the picker shows unusable calendars too, with the reason, so nothing just goes missing.
+        return resolver.query(Calendars.CONTENT_URI, cols, null, null, null)?.use { c ->
             buildList {
-                while (c.moveToNext()) add(DeviceCalendar(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getInt(4)))
+                while (c.moveToNext()) add(
+                    DeviceCalendar(
+                        c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getString(3).orEmpty(), c.getInt(4),
+                        accessLevel = c.getInt(5), visible = c.getInt(6) != 0, synced = c.isNull(7) || c.getInt(7) != 0,
+                    ),
+                )
             }
-        }.orEmpty().sortedWith(compareBy({ it.account.lowercase() }, { it.name.lowercase() }))
+        }.orEmpty().sortedWith(compareBy({ !it.writable }, { it.account.lowercase() }, { !it.isPrimary }, { it.name.lowercase() }))
     }
 
     override fun ours(): List<KnownEvent> {
