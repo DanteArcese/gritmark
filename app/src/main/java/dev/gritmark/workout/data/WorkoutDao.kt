@@ -24,6 +24,7 @@ interface ExerciseDao {
 
     @Insert suspend fun insert(e: Exercise): Long
     @Insert suspend fun insertAll(e: List<Exercise>)
+    @Query("SELECT name FROM exercises") suspend fun names(): List<String>
     @Update suspend fun update(e: Exercise)
 }
 

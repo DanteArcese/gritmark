@@ -120,6 +120,10 @@ object SeedExercises {
         Thruster|Full body|Quads,Shoulders|Barbell
         Burpee|Full body||Bodyweight
         Band Pull-Apart|Shoulders|Back|Band
+        Smith Machine Squat|Quads|Glutes,Hamstrings|Machine
+        Smith Machine Bench Press|Chest|Triceps,Shoulders|Machine
+        Smith Machine Romanian Deadlift|Hamstrings|Glutes,Back|Machine
+        Smith Machine Calf Raise|Calves||Machine
     """.trimIndent()
 
     val all: List<Exercise> = raw.lines().filter { it.isNotBlank() }.map { line ->
@@ -129,6 +133,10 @@ object SeedExercises {
             primaryMuscle = primary,
             secondaryMuscles = secondary.split(",").filter { it.isNotBlank() },
             equipment = equipment,
+            usesBar = name.startsWith("Smith"),
         )
     }
+
+    /** Added after the first release; inserted into existing libraries that don't have them yet. */
+    val addedLater = all.filter { it.name.startsWith("Smith Machine") }
 }

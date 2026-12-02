@@ -18,6 +18,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 10 | body_measurements |
 | 11 | routine_exercises.targetWeightKg / targetPct1Rm; routine_set_targets.weightKg / pct1Rm |
 | 12 | activities.indoor |
+| 13 | exercises.usesBar / barKg; routine_exercises.warmups; workout_exercises.warmups |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest

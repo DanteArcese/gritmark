@@ -16,7 +16,7 @@ object ImportDiff {
     data class ExSig(
         val key: String, val name: String, val sets: Int, val repsMin: Int, val repsMax: Int, val rest: Int,
         val perSet: List<SetTarget>, val progression: ProgressionRule, val incrementKg: Double?, val linkedNext: Boolean,
-        val weightKg: Double?, val pct1Rm: Double?,
+        val weightKg: Double?, val pct1Rm: Double?, val warmups: String? = null,
     )
 
     /** [keyOf] maps a name to the library exercise it means (so "Barbell Bench Press" = "Bench Press"). */
@@ -24,7 +24,7 @@ object ImportDiff {
         val next = r.exercises.getOrNull(i + 1)
         ExSig(
             keyOf(e), e.name, e.sets, e.repsMin, e.repsMax, e.restSeconds, e.perSet, e.progression, e.incrementKg,
-            e.superset != null && next?.superset == e.superset, e.weight?.kg, e.weight?.pct1Rm,
+            e.superset != null && next?.superset == e.superset, e.weight?.kg, e.weight?.pct1Rm, e.warmups,
         )
     }
 
@@ -34,6 +34,8 @@ object ImportDiff {
         x.repsMin == y.repsMin && x.repsMax == y.repsMax && near(x.rpeMin, y.rpeMin) && near(x.rpeMax, y.rpeMax) &&
             x.amrap == y.amrap && near(x.percentOfFirst, y.percentOfFirst, 0.001) && near(x.weightKg, y.weightKg) && near(x.pct1Rm, y.pct1Rm, 0.001)
     }
+
+    private fun warm(w: String?) = when (w) { null -> "off"; Warmups.DEFAULT -> "default"; else -> w }
 
     private fun reps(a: Int, b: Int) = if (a == b) "$a" else "$a–$b"
 
@@ -49,6 +51,7 @@ object ImportDiff {
         if (o.progression != n.progression) add("progression ${o.progression.title.lowercase()} → ${n.progression.title.lowercase()}")
         if (!near(o.incrementKg, n.incrementKg)) add("increment")
         if (o.linkedNext != n.linkedNext) add(if (n.linkedNext) "now in a superset" else "no longer in a superset")
+        if (o.warmups != n.warmups) add("warm-ups ${warm(o.warmups)} → ${warm(n.warmups)}")
     }
 
     /** Changes from [old] to [new]; empty means unchanged. */

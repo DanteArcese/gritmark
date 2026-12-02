@@ -17,6 +17,10 @@ data class Exercise(
     val equipment: String,
     val isCustom: Boolean = false,
     val archived: Boolean = false,
+    /** Loaded on a bar that isn't "Barbell" equipment, e.g. a Smith machine (v13). */
+    @ColumnInfo(defaultValue = "0") val usesBar: Boolean = false,
+    /** This exercise's empty-bar weight in kg; null = the bar weight from Settings (v13). */
+    val barKg: Double? = null,
 )
 
 @Entity(tableName = "routines")
@@ -52,6 +56,8 @@ data class RoutineExercise(
     /** Starting weight for every set without its own (v11), in kg, or as a fraction of estimated 1RM. */
     val targetWeightKg: Double? = null,
     val targetPct1Rm: Double? = null,
+    /** Automatic warm-ups (v13): null = off, "default" = the ramp from Settings, else a scheme like "bar×10, 60%×5". */
+    val warmups: String? = null,
 )
 
 /** Optional per-set targets for a routine exercise; when absent, sets × rep range applies (v7). */
@@ -111,6 +117,8 @@ data class WorkoutExercise(
     @ColumnInfo(defaultValue = "0") val deloadSuggested: Boolean = false,
     /** Last time's weights, so a suggestion can be undone ("kg,kg,kg"). */
     @ColumnInfo(defaultValue = "") val previousWeights: String = "",
+    /** Copied from the routine (v13): warm-ups are added automatically and redone when set 1's weight changes. */
+    val warmups: String? = null,
 )
 
 @Entity(

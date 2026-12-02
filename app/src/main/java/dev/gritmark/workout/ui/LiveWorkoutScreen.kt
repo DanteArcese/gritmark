@@ -237,7 +237,7 @@ private fun ExerciseBlock(
             block.sets.forEach { s ->
                 val label = if (s.isWarmup) "W" else (++workNo).toString()
                 val prev = if (s.isWarmup) null else prevWork.getOrNull(workNo - 1)
-                SetRow(s, label, prev, units, if (supersetNext != null) 0 else block.item.restSeconds, vm, barbell = block.exercise.equipment == "Barbell")
+                SetRow(s, label, prev, units, if (supersetNext != null) 0 else block.item.restSeconds, vm, barbell = dev.gritmark.workout.data.Warmups.usesBar(block.exercise), barKg = block.exercise.barKg)
             }
             TextButton(onClick = { vm.addSet(block.item) }) { Icon(Icons.Filled.Add, null); Text("Add set") }
         }
@@ -252,7 +252,7 @@ private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String,
     Text(text, Modifier.weight(weight), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitSystem, restSeconds: Int, vm: LiveWorkoutViewModel, barbell: Boolean = false) {
+private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitSystem, restSeconds: Int, vm: LiveWorkoutViewModel, barbell: Boolean = false, barKg: Double? = null) {
     val done = s.completedAt != null
     var menu by remember { mutableStateOf(false) }
     var plates by remember { mutableStateOf(false) }
@@ -305,7 +305,7 @@ private fun SetRow(s: WorkoutSet, label: String, prev: WorkoutSet?, units: UnitS
         }
         if (plates) {
             val settings by vm.settings.collectAsStateWithLifecycle()
-            PlateDialog(s.weightKg, settings.barbell, units) { plates = false }
+            PlateDialog(s.weightKg, settings.barbell, units, barKg) { plates = false }
         }
         Box(Modifier.weight(0.8f), contentAlignment = Alignment.Center) {
             FilledIconToggleButton(checked = done, onCheckedChange = { vm.toggleDone(s, restSeconds) }) {
@@ -426,11 +426,11 @@ private fun WhenCard(w: WorkoutFull, vm: LiveWorkoutViewModel) {
 
 /** Plates per side for a barbell weight, using the bar and plates from Settings (#15). */
 @Composable
-fun PlateDialog(weightKg: Double, setup: dev.gritmark.workout.data.BarbellSetup, units: UnitSystem, onDismiss: () -> Unit) {
+fun PlateDialog(weightKg: Double, setup: dev.gritmark.workout.data.BarbellSetup, units: UnitSystem, barKg: Double? = null, onDismiss: () -> Unit) {
     val imperial = units == UnitSystem.IMPERIAL
     var text by remember { mutableStateOf(if (weightKg > 0) Format.number(Units.weightFromKg(weightKg, units), 2) else "") }
     val kg = text.replace(',', '.').toDoubleOrNull()?.let { Units.weightToKg(it, units) }
-    val bar = setup.bar(imperial)
+    val bar = barKg ?: setup.bar(imperial)
     fun w(x: Double) = Format.weight(x, units)
     AlertDialog(
         onDismissRequest = onDismiss,

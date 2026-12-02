@@ -92,3 +92,28 @@ object BarbellMath {
         }
     }
 }
+
+/** Automatic warm-ups (#28): which exercises use a bar, and the ramp a routine asks for. */
+object Warmups {
+    const val DEFAULT = "default"
+
+    /** Barbells, plus anything flagged as using a bar (Smith machine and the like). */
+    fun usesBar(e: Exercise) = e.equipment == "Barbell" || e.usesBar || e.name.contains("smith", ignoreCase = true)
+
+    /** The ramp for a routine's setting: null when off, Settings' ramp for "default" (or an unreadable scheme). */
+    fun scheme(spec: String?, settingsRamp: List<WarmupStep>): List<WarmupStep>? = when {
+        spec == null -> null
+        spec.isBlank() || spec.equals(DEFAULT, true) -> settingsRamp
+        else -> BarbellMath.parseScheme(spec)?.takeIf { it.isNotEmpty() } ?: settingsRamp
+    }
+
+    /** JSON / editor value → stored setting: true / "default" → DEFAULT, false → null, a scheme → its tidy text. Null result + error for bad input. */
+    fun normalize(raw: String?): Pair<String?, Boolean> {
+        val t = raw?.trim() ?: return null to true
+        return when (t.lowercase()) {
+            "", "false", "no", "off", "none" -> null to true
+            "true", "yes", "on", "default" -> DEFAULT to true
+            else -> BarbellMath.parseScheme(t)?.takeIf { it.isNotEmpty() }?.let { BarbellMath.schemeText(it) to true } ?: (null to false)
+        }
+    }
+}

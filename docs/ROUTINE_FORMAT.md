@@ -48,6 +48,7 @@ screen. You'll see a preview before anything is saved.
 | `exercises[].sets` | no | Default 3 |
 | `exercises[].reps` | no | `8`, `"8"`, `"6-8"`; default 8–12 |
 | `exercises[].weight` | no | Starting weight for every set without its own: kg (`100`, `"100 kg"`), `"225 lb"`, or `"75%1RM"` (of your estimated 1RM, needs logged history). Used only before there's history to progress from |
+| `exercises[].warmups` | no | Automatic warm-up sets: `true` (the ramp from Settings → Barbell) or a ramp like `"bar×10, 60%×5, 80%×2"` (percent of the first working set × reps; `bar` = the empty bar). Added when a workout starts from the routine and redone if set 1's weight changes before any warm-up is done |
 | `exercises[].rest` | no | Seconds (`90`), `"90s"`, `"1:30"` or `"2 min"`; default 90 s |
 | `exercises[].muscle` | no | Only used when creating a custom exercise: Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, Full body |
 | `exercises[].equipment` | no | Barbell, Dumbbell, Machine, Cable, Bodyweight, Kettlebell, Band, Other. Also picks the right variant ("Dumbbell" → Dumbbell Row). |
@@ -113,3 +114,13 @@ with the file's. The preview labels each routine **New**, **Update** (with what 
 exercises added or removed, sets, reps, rest, weight, progression, superset, order) or
 **Unchanged** (nothing is written). Choose **Import as new copies** on the preview, or **Copy**
 on one routine, to add a separate routine instead.
+
+## Warm-ups and bars
+
+With `warmups`, starting the routine adds flagged warm-up sets before the first working set
+(they never count for records or volume). Barbell lifts, and exercises marked **Loaded on a
+bar** (Smith machine; any name containing "Smith" counts), start with the empty bar and round
+to plates you can load. Other equipment rounds to 2.5 kg / 5 lb. An exercise can have its own
+bar weight in the exercise editor; otherwise the bar weight from Settings → Barbell is used.
+Re-importing a routine updates its warm-up settings like any other field.
+

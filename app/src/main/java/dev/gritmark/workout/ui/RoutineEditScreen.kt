@@ -104,7 +104,7 @@ fun RoutineEditScreen(nav: NavController, vm: RoutineEditViewModel = hiltViewMod
                             val scheme = if (row.setTargets.isNotEmpty()) row.targets.joinToString(" / ") { it.label } else "${i.targetSets} × $reps"
                             val imperial by vm.imperial.collectAsStateWithLifecycle()
                             val w = dev.gritmark.workout.data.TargetWeights.summary(i.targetWeightKg, i.targetPct1Rm, row.targets, imperial)
-                            Text("$scheme$w · rest ${i.restSeconds}s", style = MaterialTheme.typography.bodyMedium)
+                            Text("$scheme$w · rest ${i.restSeconds}s" + if (i.warmups != null) " · warm-ups" else "", style = MaterialTheme.typography.bodyMedium)
                             if (i.progression != dev.gritmark.workout.data.ProgressionRule.NONE) Text(i.progression.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                             if (i.supersetWithNext && idx < items.lastIndex) Text("Superset with ${items[idx + 1].exercise.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                         }

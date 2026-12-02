@@ -70,7 +70,7 @@ class BackupManager @Inject constructor(
         const val ENTRY_INFO = "backup.txt"
         val CURRENT_VERSION: Int get() = SCHEMA_VERSION
         /** Keep in sync with @Database(version = …). Checked by BackupTest. */
-        const val SCHEMA_VERSION = 12
+        const val SCHEMA_VERSION = 13
 
         internal fun unzip(input: InputStream, dir: File): Map<String, File> {
             val out = HashMap<String, File>()

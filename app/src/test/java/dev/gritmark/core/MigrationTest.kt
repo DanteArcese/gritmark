@@ -79,4 +79,13 @@ class MigrationTest {
             db.query("SELECT indoor FROM activities WHERE id = 1").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
+
+    @Test fun v12ToV13AddsWarmupsAndBars() {
+        helper.createDatabase("$dbName-12", 12).use { db ->
+            db.execSQL("INSERT INTO exercises (id, name, primaryMuscle, secondaryMuscles, equipment, isCustom, archived) VALUES (1, 'Smith squat', 'Quads', '', 'Machine', 1, 0)")
+        }
+        helper.runMigrationsAndValidate("$dbName-12", 13, true).use { db ->
+            db.query("SELECT usesBar, barKg FROM exercises WHERE id = 1").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)); assertEquals(true, c.isNull(1)) }
+        }
+    }
 }
