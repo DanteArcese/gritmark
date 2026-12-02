@@ -120,9 +120,11 @@ fun GritmarkNav(openSettingsAtStart: Boolean = false, openImportAtStart: ImportT
                     onBack = { nav.popBackStack() },
                     onFeedback = { nav.navigate(dev.gritmark.core.feedback.FeedbackRoute()) },
                     onReminders = { nav.navigate(dev.gritmark.settings.RemindersRoute) },
+                    onCalendar = { nav.navigate(dev.gritmark.settings.CalendarSyncRoute) },
                 )
             }
             composable<dev.gritmark.settings.RemindersRoute> { dev.gritmark.settings.RemindersScreen(onBack = { nav.popBackStack() }) }
+            composable<dev.gritmark.settings.CalendarSyncRoute> { dev.gritmark.settings.CalendarSyncScreen(onBack = { nav.popBackStack() }) }
             composable<dev.gritmark.core.feedback.FeedbackRoute> { e ->
                 dev.gritmark.core.feedback.FeedbackScreen(nav, e.toRoute<dev.gritmark.core.feedback.FeedbackRoute>().fromCrash)
             }

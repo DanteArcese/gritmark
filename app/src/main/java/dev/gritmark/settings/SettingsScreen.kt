@@ -54,7 +54,9 @@ class SettingsViewModel @Inject constructor(
     private val backups: BackupManager,
     val health: HealthConnectManager,
     val updates: UpdateManager,
+    calendar: dev.gritmark.plan.calendar.CalendarPrefsStore,
 ) : ViewModel() {
+    val calendarPrefs = calendar.prefs
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
     fun setBodyGoal(g: dev.gritmark.progress.BodyGoal) = viewModelScope.launch { repo.setBodyGoal(g) }
     fun setBarbell(b: dev.gritmark.workout.data.BarbellSetup) = viewModelScope.launch { repo.setBarbell(b) }
@@ -86,7 +88,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders: () -> Unit = {}, onCalendar: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     var editWeight by remember { mutableStateOf(false) }
     var editSessions by remember { mutableStateOf(false) }
@@ -135,6 +137,14 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders:
                     Text(if (on == 0) "Training, weigh-in, food log and weekly goal: all off" else "$on on")
                 },
                 modifier = Modifier.clickable(onClick = onReminders),
+            )
+            ListItem(
+                headlineContent = { Text("Calendar sync") },
+                supportingContent = {
+                    val on by vm.calendarPrefs.collectAsStateWithLifecycle(dev.gritmark.plan.calendar.CalendarPrefs())
+                    Text(if (on.enabled) "On: training plan sessions go to your calendar" else "Off: put training plan sessions in your phone's calendar")
+                },
+                modifier = Modifier.clickable(onClick = onCalendar),
             )
 
             SettingHeader("Recording")

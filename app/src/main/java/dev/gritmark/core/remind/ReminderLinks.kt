@@ -20,6 +20,8 @@ class ReminderLinks @Inject constructor() {
     val openWeighIn = MutableStateFlow(false)
     /** Move should ask for location (if needed) and start a run as soon as it opens. */
     val startRun = MutableStateFlow(false)
+    /** Date of a [ReminderLink.PLAN_DAY] link. */
+    val linkDate = MutableStateFlow<java.time.LocalDate?>(null)
 
     companion object {
         /** The meal you're most likely logging at [hour]. */
@@ -47,6 +49,12 @@ class ReminderLinkViewModel @Inject constructor(
         ReminderLink.EAT -> EatRoute
         ReminderLink.WEIGH_IN -> { links.openWeighIn.value = true; ProgressRoute }
         ReminderLink.PLAN_SESSION -> plans.session(sessionId)?.let { actions.prepare(it) } ?: TodayRoute
+        ReminderLink.PLAN_DAY -> {
+            val plan = plans.session(sessionId)?.let { plans.plan(it.planId) }
+            val date = links.linkDate.value ?: java.time.LocalDate.now()
+            links.linkDate.value = null
+            plan?.let { dev.gritmark.plan.ui.PlanWeekRoute(it.id, dev.gritmark.plan.data.PlanSchedule.weekOf(it, date) ?: 0) } ?: TodayRoute
+        }
         ReminderLink.LOG_FOOD -> java.time.LocalDateTime.now().let { n -> dev.gritmark.nutrition.ui.AddFoodRoute(n.toLocalDate().toString(), ReminderLinks.mealAt(n.hour).name) }
         ReminderLink.START_RUN ->
             if (recorder.restore()) dev.gritmark.activity.ui.RecordingRoute

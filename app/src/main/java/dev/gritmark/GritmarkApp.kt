@@ -6,6 +6,8 @@ import dev.gritmark.core.notify.Channels
 import dev.gritmark.workout.rest.RestDoneReceiver
 import dev.gritmark.workout.rest.RestTimer
 import javax.inject.Inject
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -17,8 +19,10 @@ class GritmarkApp : Application() {
     @Inject lateinit var updates: dev.gritmark.core.update.UpdateManager
     @Inject lateinit var reminders: dev.gritmark.core.remind.ReminderScheduler
     @Inject lateinit var widgetData: dev.gritmark.core.widget.WidgetData
+    @Inject lateinit var calendarSync: dev.gritmark.plan.calendar.CalendarSync
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         dev.gritmark.core.feedback.CrashLog.install(this)
@@ -40,6 +44,10 @@ class GritmarkApp : Application() {
                 .map { runCatching { widgetData.state() }.getOrNull() }
                 .distinctUntilChanged()
                 .collect { dev.gritmark.core.widget.TodayWidget.refresh(this@GritmarkApp) }
+        }
+        // Plan → device calendar (#31): re-sync shortly after anything it shows changes.
+        appScope.launch {
+            calendarSync.source().debounce(1500).collectLatest { runCatching { calendarSync.sync() } }
         }
         // Self-updates from GitHub Releases (only for builds made by the release workflow).
         if (updates.supported) appScope.launch {

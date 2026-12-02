@@ -137,4 +137,5 @@ Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up l
 ## 11. Owner feature requests, round 2 (GitHub issues)
 - [x] #13 Edit finished workouts and log past ones
 - [x] #10 Target weights in routines and plans · [x] #12 Swap an exercise · [x] #15 Warm-ups and
-      plate calculator · [x] #11 Treadmill and manual runs · [x] #14 Maintenance estimate · [x] #16 Re-import updates in place · [x] #26 Pace plans · [x] #28 Automatic warm-ups
+      plate calculator · [x] #11 Treadmill and manual runs · [x] #14 Maintenance estimate · [x] #16 Re-import updates in place · [x] #26 Pace plans · [x] #28 Automatic warm-ups ·
+      [x] #31 Plan sessions in the phone's calendar (CalendarContract sync, .ics export)

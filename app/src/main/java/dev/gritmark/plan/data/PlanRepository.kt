@@ -26,6 +26,15 @@ data class PlanWeek(
     val counts: Map<SessionStatus, Int> get() = days.flatMap { d -> d.sessions.map { it.second } }.groupingBy { it }.eachCount()
 }
 
+/** A whole plan with everything needed to lay it out on a calendar. */
+data class PlanSnapshot(
+    val plan: TrainingPlan,
+    val sessions: List<PlanSession>,
+    val marks: List<PlanMark>,
+    val completed: List<Completed>,
+    val routineNames: Map<Long, String>,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class PlanRepository @Inject constructor(
@@ -83,6 +92,27 @@ class PlanRepository @Inject constructor(
                 PlanWeek(plan, w, PlanSchedule.week(plan, sessions, w, LocalDate.now(), done, marks), routines.associate { it.id to it.name })
             }
         }
+
+    /** The whole active plan with its marks and what was done during it, live (calendar sync, #31). */
+    fun observeActiveSnapshot(): Flow<PlanSnapshot?> = observeSnapshot(null)
+
+    /** Plan [planId] (or the active one) in full, live. */
+    fun observeSnapshot(planId: Long?): Flow<PlanSnapshot?> = (if (planId != null) dao.observePlan(planId) else dao.observeActive()).flatMapLatest { plan ->
+        if (plan == null) return@flatMapLatest flowOf(null)
+        val from = plan.startDate
+        val to = plan.startDate.plusWeeks(plan.weeks.toLong()).minusDays(1)
+        combine(
+            dao.observeSessions(plan.id),
+            dao.observeMarks(plan.id, from, to),
+            workouts.observeHistory(Dates.startOfDay(from), Dates.endOfDay(to)),
+            activities.observeBetween(Dates.startOfDay(from), Dates.endOfDay(to)),
+            workouts.observeRoutines(),
+        ) { sessions, marks, ws, acts, routines ->
+            val done = ws.map { Completed.Workout(Dates.toDate(it.startedAt), it.id, it.routineId) } +
+                acts.filter { it.type == ActivityType.RUN }.map { Completed.Run(Dates.toDate(it.startedAt), it.id) }
+            PlanSnapshot(plan, sessions, marks, done, routines.associate { it.id to it.name })
+        }
+    }
 
     /** The active plan's week containing [date] (clamped to the plan). */
     fun observeActiveWeekOf(date: LocalDate) = observeWeek(null) { p -> PlanSchedule.weekOf(p, date) ?: if (date.isBefore(p.startDate)) 1 else p.weeks }

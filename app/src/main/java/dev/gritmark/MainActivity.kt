@@ -56,15 +56,39 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takeReminderLink(i: android.content.Intent?) {
+        if (takeCalendarLink(i)) return
         val link = i?.getStringExtra(EXTRA_LINK)?.let { runCatching { dev.gritmark.core.remind.ReminderLink.valueOf(it) }.getOrNull() } ?: return
         reminderLinks.pending.value = link to i.getLongExtra(EXTRA_SESSION, 0L)
         i.removeExtra(EXTRA_LINK)
     }
 
+    /**
+     * A plan session link from a calendar event (#31): gritmark://plan/session/{id}?date=…, opened
+     * directly or through the calendar app's "open in app" (HANDLE_CUSTOM_EVENT). Today's session
+     * starts; another day opens that plan week.
+     */
+    private fun takeCalendarLink(i: android.content.Intent?): Boolean {
+        val uri = when (i?.action) {
+            android.content.Intent.ACTION_VIEW -> i.data?.takeIf { it.scheme == dev.gritmark.plan.calendar.PlanEvents.SCHEME }?.toString()
+            android.provider.CalendarContract.ACTION_HANDLE_CUSTOM_EVENT -> i.getStringExtra(android.provider.CalendarContract.EXTRA_CUSTOM_APP_URI)
+            else -> null
+        } ?: return false
+        val id = dev.gritmark.plan.calendar.PlanEvents.sessionIdFrom(uri) ?: return false
+        val date = dev.gritmark.plan.calendar.PlanEvents.keyFrom(uri)?.substringAfter('@')?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        i!!.action = null
+        if (date == null || date == java.time.LocalDate.now()) {
+            reminderLinks.pending.value = dev.gritmark.core.remind.ReminderLink.PLAN_SESSION to id
+        } else {
+            reminderLinks.linkDate.value = date
+            reminderLinks.pending.value = dev.gritmark.core.remind.ReminderLink.PLAN_DAY to id
+        }
+        return true
+    }
+
     /** Text shared to Gritmark (Share → Gritmark), e.g. routines written by an assistant. */
     private fun sharedText(i: android.content.Intent?): String? {
         if (i?.action == android.content.Intent.ACTION_VIEW) {
-            val uri = i.data ?: return null
+            val uri = i.data?.takeIf { it.scheme != dev.gritmark.plan.calendar.PlanEvents.SCHEME } ?: return null
             return runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
         }
         if (i?.action != android.content.Intent.ACTION_SEND) return null

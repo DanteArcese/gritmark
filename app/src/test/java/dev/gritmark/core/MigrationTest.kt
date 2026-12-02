@@ -88,4 +88,15 @@ class MigrationTest {
             db.query("SELECT usesBar, barKg FROM exercises WHERE id = 1").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)); assertEquals(true, c.isNull(1)) }
         }
     }
+
+    @Test fun v13ToV14AddsCalendarEventLinks() {
+        helper.createDatabase("$dbName-13", 13).use { db ->
+            db.execSQL("INSERT INTO training_plans (id, name, startDate, weeks, active, notes) VALUES (1, 'Plan', '2026-12-07', 4, 1, '')")
+        }
+        helper.runMigrationsAndValidate("$dbName-13", 14, true).use { db ->
+            db.query("SELECT COUNT(*) FROM training_plans").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
+            db.execSQL("INSERT INTO calendar_events (eventId, `key`, calendarId, hash) VALUES (5, '1@2026-12-07', 3, 'ab')")
+            db.query("SELECT `key`, calendarId FROM calendar_events WHERE eventId = 5").use { c -> c.moveToFirst(); assertEquals("1@2026-12-07", c.getString(0)); assertEquals(3, c.getInt(1)) }
+        }
+    }
 }
