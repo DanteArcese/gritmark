@@ -107,7 +107,7 @@ class CalendarSync @Inject constructor(
             if (!prefs.active) return@withContext null
             if (!hasPermission()) return@withContext SyncResult(false, "Calendar permission is off").also { lastResult.value = it }
             runCatching {
-                if (store.calendars().none { it.id == prefs.calendarId }) return@runCatching SyncResult(false, "The chosen calendar is gone. Pick another one.")
+                if (store.calendars().none { it.id == prefs.calendarId && it.writable }) return@runCatching SyncResult(false, "The chosen calendar is gone. Pick another one.")
                 val zone = ZoneId.systemDefault()
                 val ops = CalendarSyncPlan.plan(wanted(prefs), known(), prefs.calendarId, zone.id)
                 apply(ops, prefs.calendarId, zone)

@@ -45,7 +45,8 @@ class CalendarSyncTest {
         data class Ev(val calendarId: Long, val uri: String?, val title: String)
         val events = LinkedHashMap<Long, Ev>()
         var next = 100L
-        var cals = listOf(DeviceCalendar(3, "Personal", "me@example.com", "com.google", 0), DeviceCalendar(4, "Gritmark", "Gritmark", "LOCAL", 0))
+        var cals = listOf(DeviceCalendar(3, "Personal", "me@example.com", "com.google", 0), DeviceCalendar(4, "Gritmark", "Gritmark", "LOCAL", 0),
+            DeviceCalendar(5, "Holidays", "me@example.com", "com.google", 0, accessLevel = 200))
         override fun calendars() = cals
         override fun ours() = events.filter { it.value.uri != null }.mapNotNull { (id, e) -> PlanEvents.keyFrom(e.uri)?.let { KnownEvent(it, id, e.calendarId, "") } }
         override fun insert(calendarId: Long, e: PlanEvent, zone: ZoneId): Long { val id = next++; events[id] = Ev(calendarId, e.uri, e.title); return id }
@@ -121,6 +122,10 @@ class CalendarSyncTest {
         sync.sync()
         assertTrue(gritmark().values.all { it.calendarId == 4L })
         assertEquals(4, gritmark().size)
+        // A view-only calendar is never written to.
+        prefs.update { it.copy(calendarId = 5) }
+        assertTrue(!sync.sync()!!.ok)
+        assertTrue(gritmark().values.none { it.calendarId == 5L })
         // A calendar that has gone away is reported, nothing is written.
         prefs.update { it.copy(calendarId = 9) }
         assertTrue(!sync.sync()!!.ok)
