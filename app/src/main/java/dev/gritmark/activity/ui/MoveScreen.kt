@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,7 +82,7 @@ import javax.inject.Inject
 class MoveViewModel @Inject constructor(
     private val repo: ActivityRepository,
     private val recorder: RecordingController,
-    settings: SettingsRepository,
+    private val settingsRepo: SettingsRepository,
     val health: HealthConnectManager,
     val plannedRun: dev.gritmark.plan.ui.PlannedRunInbox,
     val links: dev.gritmark.core.remind.ReminderLinks,
@@ -90,16 +92,42 @@ class MoveViewModel @Inject constructor(
     val activities = repo.observeFinished().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val routes = repo.observeRoutes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val live = recorder.stats
-    val settings = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
+    val settings = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserSettings())
+
+    /** A start waiting on the one-time "turn on off-pace alerts?" question (#35). */
+    val offPaceAsk = kotlinx.coroutines.flow.MutableStateFlow<(() -> Unit)?>(null)
 
     init { viewModelScope.launch { recorder.restore() } }
 
-    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, indoor: Boolean = false, then: () -> Unit) = viewModelScope.launch {
-        val def = workoutId?.let { runWorkouts.get(it)?.def() }?.let { runWorkouts.prepare(it) }
-        recorder.start(type, routeId, workout = def, indoor = indoor)
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then() }
+    fun start(type: ActivityType, routeId: Long?, workoutId: Long?, indoor: Boolean = false, quick: QuickRunSpec? = null, then: () -> Unit) = viewModelScope.launch {
+        val s = settingsRepo.settings.first()
+        val raw = quick?.def(s.unitSystem == dev.gritmark.core.units.UnitSystem.METRIC) ?: workoutId?.let { runWorkouts.get(it)?.def() }
+        val def = raw?.let { runWorkouts.prepare(it) }?.let { it.copy(autoFinish = it.autoFinish ?: s.autoFinish) }
+        val go: () -> Unit = {
+            viewModelScope.launch {
+                recorder.start(type, routeId, workout = def, indoor = indoor)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then() }
+            }
+        }
+        if (def != null && hasPaceTarget(def) && !s.offPaceAlerts && !s.offPacePrompted) offPaceAsk.value = go else go()
+    }
+
+    /** Answer the one-time question, then carry on with the start that asked it. */
+    fun answerOffPace(enable: Boolean) = viewModelScope.launch {
+        if (enable) settingsRepo.setOffPaceAlerts(true) else settingsRepo.setOffPacePrompted()
+        offPaceAsk.value?.invoke(); offPaceAsk.value = null
+    }
+
+    private fun hasPaceTarget(d: dev.gritmark.activity.workout.RunWorkoutDef) = d.plan != null || d.steps.any { st ->
+        when (st) { is dev.gritmark.activity.workout.RunStep.Single -> st.pace != null; is dev.gritmark.activity.workout.RunStep.Repeat -> st.steps.any { it.pace != null } }
     }
     fun import(done: (Int) -> Unit) = viewModelScope.launch { done(repo.importFromHealthConnect()) }
+}
+
+/** "Run for…" from Move or a planned run's time/distance (#35). */
+data class QuickRunSpec(val seconds: Double? = null, val meters: Double? = null, val easyCap: Boolean = false, val autoFinish: Boolean? = true) {
+    fun def(metric: Boolean) = dev.gritmark.activity.workout.QuickRun.def(seconds, meters, easyCap, autoFinish, metric = metric)
+    fun label(metric: Boolean) = def(metric)?.name.orEmpty()
 }
 
 data class Totals(val count: Int, val meters: Double, val seconds: Long, val climb: Double)
@@ -118,6 +146,8 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     var workoutId by remember { mutableStateOf<Long?>(null) }
     var workoutMenu by remember { mutableStateOf(false) }
+    var quick by remember { mutableStateOf<QuickRunSpec?>(null) }
+    var quickDialog by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var indoor by remember { mutableStateOf(false) }
     var denied by remember { mutableStateOf(false) }
@@ -130,7 +160,7 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
         if (android.os.Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId, workoutId) { nav.navigate(RecordingRoute) } }
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) { denied = false; vm.plannedRun.pending.value = null; vm.start(type, routeId, workoutId, quick = quick.takeIf { type != ActivityType.HIKE }) { nav.navigate(RecordingRoute) } }
         else denied = true
     }
     // "Start run" from a launcher shortcut or the widget.
@@ -180,7 +210,13 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                 } else SectionCard(null) {
                     val planned by vm.plannedRun.pending.collectAsStateWithLifecycle()
                     planned?.let { pr ->
-                        LaunchedEffect(pr) { type = ActivityType.RUN; pr.runWorkoutId?.let { workoutId = it } }
+                        LaunchedEffect(pr) {
+                            type = ActivityType.RUN
+                            if (pr.runWorkoutId != null) { workoutId = pr.runWorkoutId; quick = null }
+                            else dev.gritmark.activity.workout.QuickRun.lengthOf(pr.seconds, pr.meters, pr.title, pr.description)?.let { (sec, m) ->
+                                workoutId = null; quick = QuickRunSpec(sec, m, autoFinish = null)
+                            }
+                        }
                         Text("Planned: ${pr.title}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         if (pr.description.isNotBlank()) Text(pr.description, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = { vm.plannedRun.pending.value = null }) { Text("Dismiss") }
@@ -210,19 +246,34 @@ fun MoveScreen(nav: NavController, onSettings: () -> Unit, vm: MoveViewModel = h
                     }
                     Box {
                         val chosen = workouts.firstOrNull { it.id == workoutId }
-                        TextButton(onClick = { workoutMenu = true }) { Text(if (chosen != null) "Workout: ${chosen.name}" else "Workout: free run") }
+                        val metric = s.unitSystem == dev.gritmark.core.units.UnitSystem.METRIC
+                        TextButton(onClick = { workoutMenu = true }) {
+                            Text(quick?.let { "Workout: ${it.label(metric)}${if (it.easyCap) " (easy)" else ""}" } ?: if (chosen != null) "Workout: ${chosen.name}" else "Workout: free run")
+                        }
                         DropdownMenu(workoutMenu, { workoutMenu = false }) {
-                            DropdownMenuItem({ Text("Free run (no steps)") }, onClick = { workoutId = null; workoutMenu = false })
-                            workouts.forEach { w -> DropdownMenuItem({ Text(w.name) }, onClick = { workoutId = w.id; workoutMenu = false }) }
+                            DropdownMenuItem({ Text("Free run (no steps)") }, onClick = { workoutId = null; quick = null; workoutMenu = false })
+                            DropdownMenuItem({ Text("Run for a set time or distance…") }, onClick = { workoutMenu = false; quickDialog = true }, modifier = Modifier.testTag("quick-run"))
+                            workouts.forEach { w -> DropdownMenuItem({ Text(w.name) }, onClick = { workoutId = w.id; quick = null; workoutMenu = false }) }
                             DropdownMenuItem({ Text("Create or import workouts…") }, onClick = { workoutMenu = false; nav.navigate(dev.gritmark.activity.workout.RunWorkoutsRoute) })
                         }
                     }
                     Button(onClick = {
-                        if (indoor && type != ActivityType.HIKE) { vm.plannedRun.pending.value = null; vm.start(type, null, workoutId, indoor = true) { nav.navigate(RecordingRoute) } }
+                        if (indoor && type != ActivityType.HIKE) { vm.plannedRun.pending.value = null; vm.start(type, null, workoutId, indoor = true, quick = quick) { nav.navigate(RecordingRoute) } }
                         else launcher.launch(permissions)
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (indoor && type != ActivityType.HIKE) "Start indoor ${type.title.lowercase()}" else "Start ${type.title.lowercase()}") }
                     if (denied) Text("Gritmark needs precise location to record a route. Allow it in the app's settings.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            item {
+                if (quickDialog) QuickRunDialog(quick, s.unitSystem == dev.gritmark.core.units.UnitSystem.METRIC, { quickDialog = false }) { quick = it; workoutId = null; quickDialog = false }
+                val ask by vm.offPaceAsk.collectAsStateWithLifecycle()
+                if (ask != null) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { vm.answerOffPace(false) },
+                    title = { Text("Off-pace alerts?") },
+                    text = { Text("This workout has a pace target. Gritmark can tell you when you drift off it for a while. You can change this later in Settings.") },
+                    confirmButton = { TextButton(onClick = { vm.answerOffPace(true) }) { Text("Turn on") } },
+                    dismissButton = { TextButton(onClick = { vm.answerOffPace(false) }) { Text("Not now") } },
+                )
             }
             item { BatteryCard() }
             item { dev.gritmark.activity.goal.RunningGoalCard(nav, showPrompt = true, withChart = false) }
@@ -296,3 +347,51 @@ fun ActivityRow(a: Activity, u: UnitSystem, onClick: () -> Unit) {
     )
     HorizontalDivider()
 }
+
+
+/** "Run for…": minutes or a distance, an optional easy-pace cap, and whether to save at the end. */
+@Composable
+private fun QuickRunDialog(current: QuickRunSpec?, metric: Boolean, onDismiss: () -> Unit, onPick: (QuickRunSpec) -> Unit) {
+    var byTime by remember { mutableStateOf(current?.meters == null) }
+    val unit = if (metric) 1000.0 else 1609.344
+    var text by remember {
+        mutableStateOf(current?.seconds?.let { fmtNum(it / 60) } ?: current?.meters?.let { fmtNum(it / unit) } ?: "30")
+    }
+    var easy by remember { mutableStateOf(current?.easyCap ?: false) }
+    var finish by remember { mutableStateOf(current?.autoFinish ?: true) }
+    val n = text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Run for…") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(byTime, { if (!byTime) { byTime = true; text = "30" } }, { Text("Time") })
+                    FilterChip(!byTime, { if (byTime) { byTime = false; text = if (metric) "5" else "3" } }, { Text("Distance") })
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    text, { text = it }, singleLine = true,
+                    label = { Text(if (byTime) "Minutes" else if (metric) "Kilometres" else "Miles") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().testTag("quick-amount"),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(easy, { easy = it })
+                    Text("Keep it easy (alert only if faster than easy pace)")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(finish, { finish = it }, Modifier.testTag("quick-finish"))
+                    Text("Finish and save when time's up")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = n != null, onClick = {
+                onPick(if (byTime) QuickRunSpec(seconds = n!! * 60, easyCap = easy, autoFinish = finish) else QuickRunSpec(meters = n!! * unit, easyCap = easy, autoFinish = finish))
+            }, modifier = Modifier.testTag("quick-ok")) { Text("Set") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun fmtNum(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(java.util.Locale.US, v).trimEnd('0').trimEnd('.')

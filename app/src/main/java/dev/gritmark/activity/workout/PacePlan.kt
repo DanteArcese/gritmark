@@ -103,10 +103,15 @@ class OffPaceMonitor(private val holdSeconds: Long = 20, private val cooldownSec
 
     /** Returns -1 (too fast → ease off), 1 (too slow → speed up) when an alert is due, else 0. */
     fun feed(target: PaceTarget?, currentSecPerKm: Double?, movingSeconds: Long): Int {
-        val fast = target?.fast
-        if (fast == null || currentSecPerKm == null) { outSince = null; return 0 }
-        val slow = target.slow ?: fast
-        val side = when { currentSecPerKm < fast - toleranceSecPerKm -> -1; currentSecPerKm > slow + toleranceSecPerKm -> 1; else -> 0 }
+        val b = target?.bounds
+        if (b == null || currentSecPerKm == null) { outSince = null; return 0 }
+        val (fast, slow) = b
+        // One-sided targets (#35) only ever alert on their own side.
+        val side = when {
+            fast != null && currentSecPerKm < fast - toleranceSecPerKm -> -1
+            slow != null && currentSecPerKm > slow + toleranceSecPerKm -> 1
+            else -> 0
+        }
         if (side == 0) { outSince = null; return 0 }
         if (side != outSide || outSince == null) { outSince = movingSeconds; outSide = side }
         val cooled = lastAlert?.let { movingSeconds - it >= cooldownSeconds } ?: true

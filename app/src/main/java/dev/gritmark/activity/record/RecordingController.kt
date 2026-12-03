@@ -44,6 +44,8 @@ data class LiveStats(
     val workout: WorkoutLive? = null,
     /** Indoor / treadmill: a timer without GPS; distance is entered at the end. */
     val indoor: Boolean = false,
+    /** Auto-finish countdown (#35): seconds until the run is saved, or null. */
+    val autoFinishIn: Int? = null,
 ) {
     /** Distance left on the planned route from the current position, or null without a plan. */
     val remainingMeters: Double? get() {
@@ -64,6 +66,10 @@ data class WorkoutLive(
     /** Pace plan (#26) and where you stand against it (null indoors: no live distance). */
     val plan: dev.gritmark.activity.workout.PacePlan? = null,
     val planStatus: dev.gritmark.activity.workout.PlanStatus? = null,
+    /** Finish and save when the last step ends (#35). */
+    val autoFinish: Boolean = false,
+    /** Distance (m) and moving time (s) where the last step ended, once it has. */
+    val endMark: Pair<Double, Double>? = null,
 ) {
     val current get() = steps.getOrNull(progress.index)
     val next get() = steps.getOrNull(progress.index + 1)
@@ -96,6 +102,13 @@ class RecordingController @Inject constructor(
     private var indoor = false
     private var indoorMs = 0L
     private var ticker: kotlinx.coroutines.Job? = null
+    private var autoFinish = false
+    /** Auto-finish (#35): when the countdown started, whether it was cancelled, and its job. */
+    private var countdownStart: Long? = null
+    private var countdownCancelled = false
+    private var countdown: kotlinx.coroutines.Job? = null
+    /** The activity saved by auto-finish, for the recording screen to open (consumed by it). */
+    val autoFinished = MutableStateFlow<Long?>(null)
     /** True while the recording in progress is indoors (the service then skips GPS). */
     val isIndoor: Boolean get() = indoor
 
@@ -109,6 +122,7 @@ class RecordingController @Inject constructor(
         indoor: Boolean = false,
     ): Long = lock.withLock {
         activity?.let { return@withLock it.id }
+        autoFinished.value = null
         val def = if (indoor) workout?.let(dev.gritmark.activity.workout.StepEngine::forIndoor) else workout
         val id = repo.create(type, now, if (indoor) null else plannedRouteId, def, indoor)
         this.indoor = indoor; indoorMs = 0
@@ -204,15 +218,52 @@ class RecordingController @Inject constructor(
      * Saves the activity. Returns its id, or null if too little was recorded (then it's deleted).
      * Indoors, [distanceMeters] (from the treadmill) and [elevationMeters] are recorded with it.
      */
-    suspend fun finish(distanceMeters: Double = 0.0, elevationMeters: Double = 0.0): Long? {
+    suspend fun finish(distanceMeters: Double = 0.0, elevationMeters: Double = 0.0): Long? = finish(distanceMeters, elevationMeters, null)
+
+    /** [end] = (meters, moving seconds) to cut the activity at (auto-finish), or null for now. */
+    private suspend fun finish(distanceMeters: Double, elevationMeters: Double, end: Pair<Double, Double>?): Long? {
         val (id, wasIndoor) = lock.withLock {
             val a = activity ?: return null
-            if (indoor) repo.setMovingSeconds(a.id, indoorMs / 1000)
+            if (indoor) repo.setMovingSeconds(a.id, end?.second?.toLong() ?: (indoorMs / 1000))
             val r = a.id to indoor
             reset(); r
         }
         stopService()
-        return if (wasIndoor) repo.finishIndoor(id, distanceMeters, elevationMeters)?.id else repo.finish(id)?.id
+        return if (wasIndoor) repo.finishIndoor(id, distanceMeters, elevationMeters)?.id
+        else repo.finish(id, endMovingSeconds = end?.second)?.id
+    }
+
+    /** Auto-finish (#35): tap to cancel the countdown and keep recording. */
+    fun keepRecording() = scope.launch {
+        lock.withLock { countdownCancelled = true; countdownStart = null; countdown?.cancel(); countdown = null; publish() }
+    }
+
+    /** Starts the countdown once the last step has ended (called from [publish]). */
+    private fun maybeStartCountdown(w: WorkoutLive?) {
+        if (w == null || !w.autoFinish || !w.progress.done || countdownCancelled || countdownStart != null) return
+        if (status != RecordingStatus.RECORDING) return
+        val end = w.endMark ?: return
+        countdownStart = System.currentTimeMillis()
+        val estimate = if (indoor) indoorEstimate() else 0.0
+        countdown = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val left = lock.withLock {
+                    if (countdownStart == null) return@launch
+                    publish()
+                    dev.gritmark.activity.workout.AutoFinish.secondsLeft(countdownStart!!, System.currentTimeMillis())
+                }
+                if (left <= 0) break
+            }
+            countdown = null
+            val id = finish(estimate, 0.0, end)
+            autoFinished.value = id
+        }
+    }
+
+    private fun indoorEstimate(): Double {
+        val results = dev.gritmark.activity.workout.StepEngine.results(steps, listOf(0.0, 0.0), listOf(0.0, indoorMs / 1000.0), skips)
+        return dev.gritmark.activity.workout.AutoFinish.indoorDistance(steps, results) ?: 0.0
     }
 
     suspend fun discard() {
@@ -237,6 +288,8 @@ class RecordingController @Inject constructor(
         val def = a.workoutJson?.let(dev.gritmark.activity.workout.RunWorkoutCodec::decode)
         workoutName = def?.name
         plan = def?.plan
+        autoFinish = def?.autoFinish == true
+        countdownStart = null; countdownCancelled = false; countdown?.cancel(); countdown = null
         steps = def?.let(dev.gritmark.activity.workout.StepEngine::flatten).orEmpty()
         skips.clear(); skips += dev.gritmark.activity.workout.RunWorkoutCodec.skips(a.workoutSkips)
     }
@@ -251,6 +304,8 @@ class RecordingController @Inject constructor(
         activity = null; acc = null; route.clear(); planned = emptyList(); plannedName = null
         workoutName = null; plan = null; steps = emptyList(); skips.clear(); _stats.value = null
         ticker?.cancel(); ticker = null; indoor = false; indoorMs = 0
+        autoFinish = false; countdownStart = null; countdownCancelled = false
+        countdown?.cancel(); countdown = null
     }
 
     private fun workoutLive(t: TrackAccumulator): WorkoutLive? {
@@ -263,7 +318,8 @@ class RecordingController @Inject constructor(
         val moving = if (indoor) indoorMs / 1000.0 else t.movingMs / 1000.0
         val pp = plan
         val status = if (pp != null && !indoor) dev.gritmark.activity.workout.PacePlans.status(pp, t.distance, moving) else null
-        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, moving - p.startSeconds, pp, status)
+        val end = if (p.done) dev.gritmark.activity.workout.AutoFinish.endMark(steps, m, s, skips) else null
+        return WorkoutLive(workoutName.orEmpty(), steps, p, t.distance - p.startMeters, moving - p.startSeconds, pp, status, autoFinish, end)
     }
 
     private fun publish() {
@@ -277,8 +333,9 @@ class RecordingController @Inject constructor(
             autoPaused = t.autoPaused && status == RecordingStatus.RECORDING,
             gpsAccuracy = lastAccuracy, route = route.toList(),
             planned = planned, plannedName = plannedName,
-            workout = workoutLive(t),
+            workout = workoutLive(t).also { maybeStartCountdown(it) },
             indoor = indoor,
+            autoFinishIn = countdownStart?.let { dev.gritmark.activity.workout.AutoFinish.secondsLeft(it, System.currentTimeMillis()) },
         )
     }
 

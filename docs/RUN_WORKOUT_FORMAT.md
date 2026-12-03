@@ -52,16 +52,30 @@ A single workout object, or a bare list of them, also works.
 |---|---|
 | `name` | Workout name (also the activity title when you record it) |
 | `notes` | Optional |
-| `steps[].type` | `warmup`, `work`, `recovery`, `cooldown` (also `interval`, `jog`, `rest`, `easy`…) |
+| `autoFinish` | Optional `true`/`false`: finish and save when the last step ends. Omit to use Settings → Recording → "Finish workouts automatically" |
+| `steps[].type` | `warmup`, `work`, `recovery`, `cooldown`, `run` (also `interval`, `jog`, `rest`, `easy`…) |
 | `steps[].time` | `"10:00"`, `"90 s"`, `"12 min"` or seconds as a number |
 | `steps[].distance` | `"400 m"`, `"1.5 km"`, `"1 mi"` or meters as a number |
-| `steps[].pace` | Optional: `easy`, `tempo`, `interval`, `repetition`, or a pace like `"5:00/km"`, `"8:00-8:15 /mi"`, `"1:40-1:45 /400m"`. A single pace means ±5 s |
+| `steps[].pace` | Optional: `easy`, `tempo`, `interval`, `repetition`, or a pace like `"5:00/km"`, `"8:00-8:15 /mi"`, `"1:40-1:45 /400m"`. A single pace means ±5 s. One-sided: `"slower than 11:30 /mi"` (also `"no faster than"`, `"max"`, `"≥"`, `"11:30/mi or slower"`), `"faster than 7:00 /mi"` (also `"under"`, `"min"`, `"≤"`), or a zone with `"or slower"` / `"or faster"` (`"easy or slower"`) |
 | `steps[].note` | Optional; spoken with the step |
 | `{ "repeat": N, "steps": [...] }` | Repeats the inner steps N times (1–50) |
 
 **Zone paces** (`easy`, `tempo`, `interval`, `repetition`) come from your training paces (your
 5K estimate over the last 90 days, else all time, else your running goal) when you start the run.
 With nothing to go on, the step keeps no target.
+
+**One-sided targets** only have a limit on one side: "easy or slower" alerts only when you run
+faster than easy pace, never for going slower (a walk break is fine).
+
+**When the last step ends:** with auto-finish on (per workout in the editor, or the Settings
+default), Gritmark says "Workout complete" with your time, distance and average pace, counts down
+10 seconds (tap **Keep recording** on screen or in the notification to carry on), then saves the
+activity with its time and distance cut at the end of the last step. It works with the screen off
+and indoors (the indoor distance is estimated from the steps' target paces; edit it afterwards if
+needed). Without auto-finish the recording just keeps going until you stop it.
+
+**Quick runs:** Move → Workout → "Run for a set time or distance…" makes a one-step run
+(e.g. 30 minutes), optionally capped at easy pace, that finishes and saves itself when time's up.
 
 **How steps advance:** time steps use moving time; distance steps use GPS distance. *Skip step*
 on the recording screen ends the current step early. Auto-pause is off during a workout so timed
@@ -103,5 +117,6 @@ split and your finish vs the goal. Indoors, splits are timed at their target pac
 
 **Off-pace alerts** (Settings → Recording, off by default): in any step with a pace target, a
 beep and "speed up" / "ease off" when your pace stays outside the target (±5 s/km) for ~20 s,
-at most once a minute.
+at most once a minute. One-sided targets alert only on their limited side. The first time you
+start a workout with a pace target, Gritmark asks once whether to turn them on.
 

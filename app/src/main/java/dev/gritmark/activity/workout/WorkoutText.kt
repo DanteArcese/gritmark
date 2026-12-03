@@ -17,11 +17,17 @@ object WorkoutText {
     /** "4:50–5:05 /km" in the user's units, or the zone name if unresolved. */
     fun pace(p: PaceTarget?, u: UnitSystem): String? {
         p ?: return null
-        val fast = p.fast ?: return p.zone?.replaceFirstChar { it.titlecase() }
+        val zoneName = p.zone?.replaceFirstChar { it.titlecase() }
+        val (fast, slow) = p.bounds ?: return zoneName?.let { z ->
+            when (p.limit) { PaceLimit.SLOWER -> "$z or slower"; PaceLimit.FASTER -> "$z or faster"; null -> z }
+        }
         val k = if (u == UnitSystem.METRIC) 1.0 else 1.609344
         val unit = if (u == UnitSystem.METRIC) "/km" else "/mi"
-        val a = clock(fast * k); val b = clock((p.slow ?: fast) * k)
-        val zone = p.zone?.let { "${it.replaceFirstChar { c -> c.titlecase() }} " }.orEmpty()
+        val zone = zoneName?.let { "$it " }.orEmpty()
+        // One-sided (#35): "≥ 11:30 /mi" = no faster than 11:30.
+        if (slow == null) return "$zone≥ ${clock(fast!! * k)} $unit"
+        if (fast == null) return "$zone≤ ${clock(slow * k)} $unit"
+        val a = clock(fast * k); val b = clock(slow * k)
         return if (a == b) "$zone$a $unit" else "$zone$a–$b $unit"
     }
 

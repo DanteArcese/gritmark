@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -63,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     fun setVoiceCues(v: Boolean) = viewModelScope.launch { repo.setVoiceCues(v) }
     fun setSpokenSplits(v: Boolean) = viewModelScope.launch { repo.setSpokenSplits(v) }
     fun setOffPaceAlerts(v: Boolean) = viewModelScope.launch { repo.setOffPaceAlerts(v) }
+    fun setAutoFinish(v: Boolean) = viewModelScope.launch { repo.setAutoFinish(v) }
     fun checkUpdates() = viewModelScope.launch { updates.check() }
     fun installUpdate(r: ReleaseInfo) = viewModelScope.launch { updates.install(r, interactive = true) }
     val backupMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -160,8 +162,13 @@ fun SettingsScreen(onBack: () -> Unit, onFeedback: () -> Unit = {}, onReminders:
             )
             ListItem(
                 headlineContent = { Text("Off-pace alerts") },
-                supportingContent = { Text("In steps with a pace target: a beep and \"speed up\" or \"ease off\" after ~20 s off pace, at most once a minute") },
+                supportingContent = { Text("In steps with a pace target: a beep and \"speed up\" or \"ease off\" after ~20 s off pace, at most once a minute. \"Not faster\" targets only say ease off.") },
                 trailingContent = { androidx.compose.material3.Switch(checked = s.offPaceAlerts, onCheckedChange = vm::setOffPaceAlerts) },
+            )
+            ListItem(
+                headlineContent = { Text("Finish workouts automatically") },
+                supportingContent = { Text("When a workout's last step ends: a spoken summary, then the run is saved after 10 s unless you tap Keep recording. Each workout can override this.") },
+                trailingContent = { androidx.compose.material3.Switch(checked = s.autoFinish, onCheckedChange = vm::setAutoFinish, modifier = androidx.compose.ui.Modifier.testTag("auto-finish")) },
             )
 
             SettingHeader("Health Connect")

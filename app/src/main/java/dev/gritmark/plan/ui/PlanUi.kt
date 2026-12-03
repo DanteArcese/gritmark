@@ -38,7 +38,7 @@ fun sessionLabel(s: PlanSession, week: PlanWeek?) =
 /** A planned run waiting to be started on the Move tab (title + description shown there). */
 @Singleton
 class PlannedRunInbox @Inject constructor() {
-    data class PlannedRun(val title: String, val description: String, val runWorkoutId: Long? = null)
+    data class PlannedRun(val title: String, val description: String, val runWorkoutId: Long? = null, val seconds: Double? = null, val meters: Double? = null)
     val pending = MutableStateFlow<PlannedRun?>(null)
 }
 

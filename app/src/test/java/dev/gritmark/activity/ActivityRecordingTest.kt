@@ -161,4 +161,37 @@ class ActivityRecordingTest {
         assertTrue(st.projectedSeconds < 500)
         rec.discard()
     }
+
+    /** #35: a 60 s run at 3 m/s, recorded for 90 s, auto-finishes cut at 60 s / 180 m. */
+    @Test fun autoFinishSavesAtTheEndOfTheLastStep() = runBlocking {
+        val def = dev.gritmark.activity.workout.QuickRun.def(seconds = 60.0, autoFinish = true)!!
+        val rec = RecordingController(ctx, repo)
+        val id = rec.start(ActivityType.RUN, now = 0, workout = def)
+        expectedPoints = 91
+        rec.feed(List(91) { fix(it, 1000, 3.0) })
+        assertNotNull(rec.stats.value!!.autoFinishIn)
+        withTimeout(20_000) { while (rec.autoFinished.value == null) kotlinx.coroutines.delay(50) }
+        assertEquals(id, rec.autoFinished.value)
+        assertNull(rec.stats.value)
+        val a = repo.get(id)!!
+        assertEquals(60L, a.movingSeconds)
+        assertEquals(180.0, a.distanceMeters, 6.0)
+        assertEquals(61_000.0, a.endedAt!!.toDouble(), 1_500.0)
+        assertEquals(61, Regex("<trkpt ").findAll(repo.gpx(id)!!).count())
+    }
+
+    @Test fun keepRecordingCancelsAutoFinish() = runBlocking {
+        val def = dev.gritmark.activity.workout.QuickRun.def(seconds = 30.0, autoFinish = true)!!
+        val rec = RecordingController(ctx, repo)
+        rec.start(ActivityType.RUN, now = 0, workout = def)
+        expectedPoints = 41
+        rec.feed(List(41) { fix(it, 1000, 3.0) })
+        assertNotNull(rec.stats.value!!.autoFinishIn)
+        rec.keepRecording().join()
+        assertNull(rec.stats.value!!.autoFinishIn)
+        kotlinx.coroutines.delay(1500)
+        assertNull(rec.autoFinished.value)
+        val saved = rec.finish()!!
+        assertEquals(40L, repo.get(saved)!!.movingSeconds) // a manual stop keeps the whole recording
+    }
 }

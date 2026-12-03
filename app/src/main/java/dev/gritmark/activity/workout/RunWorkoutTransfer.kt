@@ -35,7 +35,8 @@ object RunWorkoutTransfer {
             val name = o.str("name")?.trim().orEmpty().ifBlank { "Workout ${i + 1}" }
             if (o["goal"] != null || o["splits"] is JsonArray) return@mapIndexedNotNull plan(o, name, problems)
             val steps = (o["steps"] as? JsonArray).orEmpty().mapIndexedNotNull { j, s -> step(s, "$name, step ${j + 1}", problems) }
-            if (steps.isEmpty()) { problems += "\"$name\" has no usable steps."; null } else RunWorkoutDef(name, steps, o.str("notes").orEmpty())
+            if (steps.isEmpty()) { problems += "\"$name\" has no usable steps."; null }
+            else RunWorkoutDef(name, steps, o.str("notes").orEmpty(), autoFinish = o.bool("autoFinish"))
         }
         if (out.isEmpty() && problems.isEmpty()) problems += "No workouts found."
         return Parsed(out, problems)
@@ -63,7 +64,7 @@ object RunWorkoutTransfer {
             }
             else -> { problems += "\"$name\": a pace plan needs a goal distance and time, or splits; skipped."; return null }
         }
-        return PacePlans.toDef(name, p, o.str("notes").orEmpty())
+        return PacePlans.toDef(name, p, o.str("notes").orEmpty()).copy(autoFinish = o.bool("autoFinish"))
     }
 
     /** Race distances by name too: "5K", "10 km", "half", "marathon", "1 mi". */
@@ -87,7 +88,8 @@ object RunWorkoutTransfer {
     private fun single(o: JsonObject, where: String, problems: MutableList<String>): RunStep.Single? {
         val type = when (o.str("type")?.lowercase()?.replace(Regex("[^a-z]"), "")) {
             "warmup", "warm" -> StepType.WARMUP
-            "work", "interval", "run", "rep", "tempo", "fast", "active" -> StepType.WORK
+            "run", "steady" -> StepType.RUN
+            "work", "interval", "rep", "tempo", "fast", "active" -> StepType.WORK
             "recovery", "recover", "rest", "jog", "easy", "walk" -> StepType.RECOVERY
             "cooldown", "cool" -> StepType.COOLDOWN
             null, "" -> StepType.WORK
@@ -118,9 +120,33 @@ object RunWorkoutTransfer {
         return when (m.groupValues[2]) { "km", "k" -> n * 1000; "mi", "mile", "miles" -> n * 1609.344; else -> n }
     }
 
-    /** "easy" | "5:00/km" | "8:00-8:30 /mi" | "8:15/mi" (±5 s) | "1:40-1:45 /400m" → sec/km. */
+    /**
+     * "easy" | "5:00/km" | "8:00-8:30 /mi" | "8:15/mi" (±5 s) | "1:40-1:45 /400m" → sec/km.
+     * One-sided (#35): "slower than 11:30 /mi", "max 11:30 /mi", "≥ 11:30/mi", "easy or slower";
+     * "faster than 7:00 /mi", "min 7:00/mi", "≤ 7:00/mi", "tempo or faster".
+     */
     fun pace(s: String): PaceTarget? {
-        val t = s.trim().lowercase()
+        val raw = s.trim().lowercase()
+        val slower = Regex("^(slower than|no faster than|not faster than|at least|max|>=|≥)\\s*(.+)$|^(.+?)\\s*(or slower|and slower|\\+)$")
+        val faster = Regex("^(faster than|under|min|<=|≤)\\s*(.+)$|^(.+?)\\s*(or faster|and faster)$")
+        slower.matchEntire(raw)?.let { m -> return oneSided(m.groupValues[2].ifEmpty { m.groupValues[3] }, PaceLimit.SLOWER) }
+        faster.matchEntire(raw)?.let { m -> return oneSided(m.groupValues[2].ifEmpty { m.groupValues[3] }, PaceLimit.FASTER) }
+        return twoSided(raw)
+    }
+
+    private fun oneSided(rest: String, limit: PaceLimit): PaceTarget? {
+        val p = twoSided(rest.trim()) ?: return null
+        if (p.zone != null) return p.copy(limit = limit)
+        // A single time is the limit itself (no ±5 s); a range keeps the end that matters.
+        val single = Regex("(\\d+):(\\d{2})").findAll(rest.substringBefore("/").substringBefore("per")).count() == 1
+        val tol = if (single) ((p.slow ?: 0.0) - (p.fast ?: 0.0)) / 2 else 0.0
+        return when (limit) {
+            PaceLimit.SLOWER -> PaceTarget(fast = (p.fast ?: return null) + tol, limit = limit)
+            PaceLimit.FASTER -> PaceTarget(slow = (p.slow ?: return null) - tol, limit = limit)
+        }
+    }
+
+    private fun twoSided(t: String): PaceTarget? {
         if (t in setOf("easy", "tempo", "interval", "repetition", "threshold", "rep")) {
             return PaceTarget(zone = when (t) { "threshold" -> "tempo"; "rep" -> "repetition"; else -> t })
         }
@@ -145,6 +171,7 @@ object RunWorkoutTransfer {
                 add(buildJsonObject {
                     put("name", d.name)
                     if (d.notes.isNotBlank()) put("notes", d.notes)
+                    d.autoFinish?.let { put("autoFinish", it) }
                     val p = d.plan
                     if (p != null) {
                         put("goal", buildJsonObject {
@@ -169,18 +196,22 @@ object RunWorkoutTransfer {
         put("type", s.type.name.lowercase())
         s.length.seconds?.let { put("time", fmtClock(it)) }
         s.length.meters?.let { put("distance", "${trim(it)} m") }
-        s.pace?.let { p -> put("pace", p.zone ?: paceText(p, metric)) }
+        s.pace?.let { p -> put("pace", p.zone?.let { z -> when (p.limit) { PaceLimit.SLOWER -> "$z or slower"; PaceLimit.FASTER -> "$z or faster"; null -> z } } ?: paceText(p, metric)) }
         if (s.note.isNotBlank()) put("note", s.note)
     }
 
     fun paceText(p: PaceTarget, metric: Boolean): String {
         val k = if (metric) 1.0 else 1.609344
         val unit = if (metric) "/km" else "/mi"
-        val a = (p.fast ?: return "") * k; val b = (p.slow ?: p.fast) * k
+        val (fast, slow) = p.bounds ?: return ""
+        if (slow == null) return "slower than ${fmtClock(fast!! * k)} $unit"
+        if (fast == null) return "faster than ${fmtClock(slow * k)} $unit"
+        val a = fast * k; val b = slow * k
         return if (kotlin.math.abs(a - b) < 1) "${fmtClock(a)} $unit" else "${fmtClock(a)}-${fmtClock(b)} $unit"
     }
 
     private fun fmtClock(s: Double) = (Math.round(s)).let { String.format(Locale.US, "%d:%02d", it / 60, it % 60) }
     private fun trim(d: Double) = if (d % 1.0 == 0.0) d.toLong().toString() else d.toString()
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.content
+    private fun JsonObject.bool(k: String): Boolean? = str(k)?.lowercase()?.let { when (it) { "true", "yes", "on" -> true; "false", "no", "off" -> false; else -> null } }
 }

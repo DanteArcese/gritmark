@@ -78,6 +78,7 @@ class RecordingService : Service() {
         when (intent?.action) {
             ACTION_PAUSE -> controller.pause()
             ACTION_RESUME -> controller.resume()
+            ACTION_KEEP -> controller.keepRecording()
         }
         if (controller.isIndoor) {
             // Treadmill / indoor: a timer with cues, no GPS and no location permission needed.
@@ -96,9 +97,9 @@ class RecordingService : Service() {
         }
         if (updates == null) updates = scope.launch {
             combine(controller.stats, settings.settings.map { it.unitSystem }) { s, u -> s to u }
-                .map { (s, u) -> s?.let { text(it, u) to (it.status == RecordingStatus.PAUSED) } }
+                .map { (s, u) -> s?.let { Triple(text(it, u), it.status == RecordingStatus.PAUSED, it.autoFinishIn) } }
                 .distinctUntilChanged()
-                .collectLatest { v -> if (v != null) notify(v.first, v.second) }
+                .collectLatest { v -> if (v != null) notify(v.first, v.second, v.third) }
         }
         if (cueJob == null) cueJob = scope.launch {
             var tracker: dev.gritmark.activity.workout.CueTracker? = null
@@ -110,6 +111,7 @@ class RecordingService : Service() {
                     w?.steps.orEmpty(), w?.progress?.index, w?.progress?.done ?: false, s.distanceMeters, s.movingSeconds, u.spokenSplits, u.unitSystem,
                     plan = if (s.indoor) null else w?.plan, planName = w?.name.orEmpty(),
                     currentSecPerKm = s.currentSpeedMps.takeIf { it > 0.5 && !s.indoor }?.let { 1000 / it }, offPaceAlerts = u.offPaceAlerts,
+                    autoFinish = w?.autoFinish == true, endMark = w?.endMark, indoor = s.indoor,
                 )
                     .forEach { cues.play(it, u.voiceCues) }
             }
@@ -151,12 +153,12 @@ class RecordingService : Service() {
     }
 
     @SuppressLint("MissingPermission") // notify() is a no-op without the permission
-    private fun notify(text: String, paused: Boolean) {
+    private fun notify(text: String, paused: Boolean, savingIn: Int?) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(text, paused))
+        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, notification(text, paused, savingIn))
     }
 
-    private fun notification(text: String, paused: Boolean): Notification {
+    private fun notification(text: String, paused: Boolean, savingIn: Int? = null): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -164,9 +166,13 @@ class RecordingService : Service() {
             this, 1, Intent(this, RecordingService::class.java).setAction(if (paused) ACTION_RESUME else ACTION_PAUSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val keep = PendingIntent.getService(
+            this, 2, Intent(this, RecordingService::class.java).setAction(ACTION_KEEP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         return NotificationCompat.Builder(this, Channels.RECORDING)
             .setSmallIcon(R.drawable.ic_stat_gritmark)
-            .setContentTitle(if (paused) "Recording paused" else "Recording")
+            .setContentTitle(savingIn?.let { "Workout complete · saving in $it s" } ?: if (paused) "Recording paused" else "Recording")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -175,6 +181,7 @@ class RecordingService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
             .addAction(0, if (paused) "Resume" else "Pause", toggle)
+            .apply { if (savingIn != null) addAction(0, "Keep recording", keep) }
             .build()
     }
 
@@ -183,5 +190,6 @@ class RecordingService : Service() {
         const val ACTION_STOP = "dev.gritmark.record.STOP"
         const val ACTION_PAUSE = "dev.gritmark.record.PAUSE"
         const val ACTION_RESUME = "dev.gritmark.record.RESUME"
+        const val ACTION_KEEP = "dev.gritmark.record.KEEP"
     }
 }

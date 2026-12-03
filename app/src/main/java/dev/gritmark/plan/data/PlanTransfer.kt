@@ -18,7 +18,11 @@ import java.time.temporal.TemporalAdjusters
 
 /** Plan JSON (docs/PLAN_FORMAT.md). Forgiving in the same way as routine import. */
 object PlanTransfer {
-    data class SessionDraft(val week: Int?, val weekday: Int, val kind: SessionKind, val routine: String?, val title: String, val description: String, val workout: String? = null)
+    data class SessionDraft(
+        val week: Int?, val weekday: Int, val kind: SessionKind, val routine: String?, val title: String, val description: String, val workout: String? = null,
+        /** "time" / "distance" on a run without a workout (#35). */
+        val seconds: Double? = null, val meters: Double? = null,
+    )
     data class PlanDraft(
         val name: String, val start: LocalDate, val weeks: Int, val notes: String, val sessions: List<SessionDraft>, val routines: List<PlannedRoutine>,
         val runWorkouts: List<dev.gritmark.activity.workout.RunWorkoutDef> = emptyList(),
@@ -59,7 +63,10 @@ object PlanTransfer {
             }
             val title = s.str("title") ?: s.str("run") ?: s.str("name") ?: workout ?: ""
             val weekList = forcedWeeks ?: weeksOf(s, weeks, where, problems)
-            weekList.forEach { w -> sessions += SessionDraft(w, day, kind, routine, title, s.str("description") ?: s.str("notes") ?: "", workout.takeIf { kind == SessionKind.RUN }) }
+            val secs = s.str("time")?.let { t -> dev.gritmark.activity.workout.RunWorkoutTransfer.duration(t) ?: null.also { problems += "$where: couldn't read time \"$t\"." } }
+            val meters = s.str("distance")?.let { t -> dev.gritmark.activity.workout.RunWorkoutTransfer.distance(t) ?: null.also { problems += "$where: couldn't read distance \"$t\"." } }
+            val run = kind == SessionKind.RUN
+            weekList.forEach { w -> sessions += SessionDraft(w, day, kind, routine, title, s.str("description") ?: s.str("notes") ?: "", workout.takeIf { run }, secs.takeIf { run }, meters.takeIf { run && secs == null }) }
         }
         (o["sessions"] as? JsonArray ?: o["schedule"] as? JsonArray)?.forEachIndexed { i, el -> session(el, null, "Session ${i + 1}") }
         // Also accept {"weeks": {"7": [ ... ]}} for week-specific sessions.
@@ -126,6 +133,8 @@ object PlanTransfer {
                         s.runWorkoutId?.let { runWorkouts[it] }?.let { put("workout", it.name) }
                         if (s.title.isNotBlank() && s.title != s.routineId?.let { routineNames[it] }) put("title", s.title)
                         if (s.description.isNotBlank()) put("description", s.description)
+                        s.targetSeconds?.let { put("time", dev.gritmark.activity.workout.fmtDuration(it)) }
+                        s.targetMeters?.let { put("distance", "${if (it % 1.0 == 0.0) it.toLong().toString() else it.toString()} m") }
                     })
                 }
             })

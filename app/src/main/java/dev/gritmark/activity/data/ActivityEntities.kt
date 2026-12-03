@@ -105,6 +105,7 @@ interface ActivityDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertEfforts(e: List<BestEffort>)
     @Query("DELETE FROM best_efforts WHERE activityId = :id") suspend fun clearEfforts(id: Long)
+    @Query("DELETE FROM track_points WHERE activityId = :id AND timestamp > :after") suspend fun deletePointsAfter(id: Long, after: Long)
     @Query(
         """
         SELECT b.distanceKey, MIN(b.seconds) AS seconds, b.activityId, a.startedAt, a.title

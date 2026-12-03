@@ -35,6 +35,10 @@ data class UserSettings(
     val spokenSplits: Boolean = false,
     /** "Speed up" / "ease off" when off a step's pace target for ~20 s (#26). */
     val offPaceAlerts: Boolean = false,
+    /** Finish and save a workout run when its last step ends (#35); workouts can override. */
+    val autoFinish: Boolean = false,
+    /** Asked once whether to turn on off-pace alerts (#35). */
+    val offPacePrompted: Boolean = false,
     /** Height in meters (0 = not set) and sex ("M", "F" or ""), for the Navy body-fat estimate. */
     val heightM: Double = 0.0,
     /** Body goal for calorie/protein suggestions (#14). */
@@ -69,6 +73,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         val VOICE_CUES = booleanPreferencesKey("voice_cues")
         val SPOKEN_SPLITS = booleanPreferencesKey("spoken_splits")
         val OFF_PACE = booleanPreferencesKey("off_pace_alerts")
+        val AUTO_FINISH = booleanPreferencesKey("auto_finish")
+        val OFF_PACE_PROMPTED = booleanPreferencesKey("off_pace_prompted")
         val REMINDERS = stringPreferencesKey("reminders")
         val HEIGHT = androidx.datastore.preferences.core.doublePreferencesKey("height_m")
         val SEX = stringPreferencesKey("sex")
@@ -94,6 +100,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
             voiceCues = p[Keys.VOICE_CUES] ?: true,
             spokenSplits = p[Keys.SPOKEN_SPLITS] ?: false,
             offPaceAlerts = p[Keys.OFF_PACE] ?: false,
+            autoFinish = p[Keys.AUTO_FINISH] ?: false,
+            offPacePrompted = p[Keys.OFF_PACE_PROMPTED] ?: false,
             reminders = dev.gritmark.core.remind.Reminders.decode(p[Keys.REMINDERS]),
             heightM = p[Keys.HEIGHT] ?: 0.0,
             sex = p[Keys.SEX] ?: "",
@@ -118,7 +126,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
     suspend fun setAutoUpdate(v: Boolean) = store.edit { it[Keys.AUTO_UPDATE] = v }
     suspend fun setVoiceCues(v: Boolean) = store.edit { it[Keys.VOICE_CUES] = v }
     suspend fun setSpokenSplits(v: Boolean) = store.edit { it[Keys.SPOKEN_SPLITS] = v }
-    suspend fun setOffPaceAlerts(v: Boolean) = store.edit { it[Keys.OFF_PACE] = v }
+    suspend fun setOffPaceAlerts(v: Boolean) = store.edit { it[Keys.OFF_PACE] = v; it[Keys.OFF_PACE_PROMPTED] = true }
+    suspend fun setAutoFinish(v: Boolean) = store.edit { it[Keys.AUTO_FINISH] = v }
+    suspend fun setOffPacePrompted() = store.edit { it[Keys.OFF_PACE_PROMPTED] = true }
     suspend fun setBodyGoal(g: dev.gritmark.progress.BodyGoal) = store.edit {
         it[Keys.GOAL_DIR] = g.direction.name; it[Keys.GOAL_RATE] = g.rateKgPerWeek; it[Keys.GOAL_PROTEIN] = g.proteinGPerKg
     }

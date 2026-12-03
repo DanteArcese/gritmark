@@ -107,7 +107,7 @@ class PlanSessionActions @Inject constructor(
     suspend fun prepare(s: PlanSession): Any = when (s.kind) {
         SessionKind.LIFT -> { workouts.startWorkout(s.routineId); LiveWorkoutRoute }
         else -> {
-            runs.pending.value = PlannedRunInbox.PlannedRun(s.title.ifBlank { s.kind.title }, s.description, s.runWorkoutId)
+            runs.pending.value = PlannedRunInbox.PlannedRun(s.title.ifBlank { s.kind.title }, s.description, s.runWorkoutId, s.targetSeconds, s.targetMeters)
             MoveRoute
         }
     }
@@ -328,6 +328,8 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
     var runWorkoutId by remember(e) { mutableStateOf(e?.runWorkoutId) }
     var title by remember(e) { mutableStateOf(e?.title.orEmpty()) }
     var description by remember(e) { mutableStateOf(e?.description.orEmpty()) }
+    var length by remember(e) { mutableStateOf(runLengthText(e?.targetSeconds, e?.targetMeters)) }
+    val parsedLength = parseRunLength(length)
     var weekMenu by remember { mutableStateOf(false) }
     val weeks = plan?.weeks ?: 12
 
@@ -367,15 +369,23 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
                     runWorkouts.forEach { w -> FilterChip(runWorkoutId == w.id, { runWorkoutId = w.id; if (title.isBlank()) title = w.name }, { Text(w.name) }) }
                 }
             }
+            if (kind == SessionKind.RUN && runWorkoutId == null) OutlinedTextField(
+                length, { length = it }, singleLine = true, isError = length.isNotBlank() && parsedLength == null,
+                label = { Text("Time or distance (optional)") },
+                supportingText = { Text("e.g. 30 min, 45:00, 5 km, 3 mi. Start sets up a run that ends there.") },
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(title, { title = it }, label = { Text(if (kind == SessionKind.LIFT) "Note (optional, e.g. Deload)" else "Title (e.g. Intervals)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") }, modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp))
             Button(
-                enabled = kind != SessionKind.LIFT || routineId != null || title.isNotBlank(),
+                enabled = (kind != SessionKind.LIFT || routineId != null || title.isNotBlank()) && (length.isBlank() || parsedLength != null),
                 onClick = {
                     val s = (e ?: PlanSession(planId = vm.route.planId, weekday = day, kind = kind)).copy(
                         weekday = day, week = week, kind = kind, routineId = if (kind == SessionKind.LIFT) routineId else null,
                         runWorkoutId = if (kind == SessionKind.RUN) runWorkoutId else null,
                         title = title.trim(), description = description.trim(),
+                        targetSeconds = parsedLength?.first.takeIf { kind == SessionKind.RUN && runWorkoutId == null },
+                        targetMeters = parsedLength?.second.takeIf { kind == SessionKind.RUN && runWorkoutId == null },
                     )
                     vm.save(s) { nav.popBackStack() }
                 },
@@ -383,6 +393,29 @@ fun PlanSessionEditScreen(nav: NavController, vm: PlanSessionEditViewModel = hil
             ) { Text("Save") }
         }
     }
+}
+
+/** A planned run's length as typed: "30 min", "45:00", "30" → seconds; "5 km", "3 mi", "400 m" → meters. */
+internal fun parseRunLength(text: String): Pair<Double?, Double?>? {
+    val t = text.trim().lowercase()
+    if (t.isEmpty()) return null
+    t.toDoubleOrNull()?.let { return if (it > 0) it * 60 to null else null } // a bare number is minutes
+    val m = Regex("""^(\d+(?:\.\d+)?)\s*m$""").matchEntire(t)
+    if (m != null) { // "30 m" is minutes, "400 m" meters
+        val n = m.groupValues[1].toDouble()
+        return if (n >= 100) null to n else n * 60 to null
+    }
+    dev.gritmark.activity.workout.RunWorkoutTransfer.distance(t)?.takeIf { it > 0 }?.let { return null to it }
+    return dev.gritmark.activity.workout.RunWorkoutTransfer.duration(t)?.takeIf { it > 0 }?.let { it to null }
+}
+
+internal fun runLengthText(seconds: Double?, meters: Double?): String {
+    if (seconds != null) return if (seconds % 60 == 0.0) "${(seconds / 60).toLong()} min" else dev.gritmark.activity.workout.fmtDuration(seconds)
+    if (meters == null) return ""
+    if (meters % 1000 == 0.0) return "${(meters / 1000).toLong()} km"
+    val miles = Math.round(meters / 1609.344 * 100) / 100.0
+    if (kotlin.math.abs(miles * 1609.344 - meters) < 0.01) return "${if (miles % 1.0 == 0.0) miles.toLong().toString() else miles.toString()} mi"
+    return "${Math.round(meters)} m"
 }
 
 // ---------------------------------------------------------------- week view

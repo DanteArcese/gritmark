@@ -18,10 +18,10 @@ data class StepResult(val step: FlatStep, val meters: Double, val seconds: Doubl
     val vsTarget: Int? get() = secPerKm?.let { p -> step.pace?.let { t -> compare(p, t) } }
 }
 
+/** -1 faster than the target, 1 slower, 0 within; one-sided targets only judge their side. */
 fun compare(secPerKm: Double, t: PaceTarget): Int? {
-    val fast = t.fast ?: return null
-    val slow = t.slow ?: fast
-    return when { secPerKm < fast -> -1; secPerKm > slow -> 1; else -> 0 }
+    val (fast, slow) = t.bounds ?: return null
+    return when { fast != null && secPerKm < fast -> -1; slow != null && secPerKm > slow -> 1; else -> 0 }
 }
 
 object StepEngine {
@@ -41,8 +41,8 @@ object StepEngine {
     /** Resolves zone names to pace ranges (sec/km) using [zones]; unknown zones drop the target. */
     fun resolve(p: PaceTarget?, zones: List<PaceRange>): PaceTarget? {
         val z = p?.zone ?: return p
-        if (p.fast != null) return p
-        return zones.firstOrNull { it.name.equals(z, ignoreCase = true) }?.let { PaceTarget(it.fastSecPerKm, it.slowSecPerKm, z) }
+        if (p.fast != null || p.slow != null) return p
+        return zones.firstOrNull { it.name.equals(z, ignoreCase = true) }?.let { PaceTarget(it.fastSecPerKm, it.slowSecPerKm, z, p.limit) }
     }
 
     fun resolveDef(def: RunWorkoutDef, zones: List<PaceRange>): RunWorkoutDef = def.copy(steps = def.steps.map { s ->
@@ -61,8 +61,7 @@ object StepEngine {
         fun conv(s: RunStep.Single): RunStep.Single {
             val m = s.length.meters ?: return s
             val p = s.pace ?: return s.copy(note = listOf(s.note, "Tap Skip when done").filter { it.isNotBlank() }.joinToString(". "))
-            val fast = p.fast ?: return s
-            val secPerKm = (fast + (p.slow ?: fast)) / 2
+            val secPerKm = p.reference ?: return s
             val label = if (m >= 1000) "${dev.gritmark.core.units.Format.number(m / 1000, 2)} km" else "${m.toInt()} m"
             return s.copy(length = StepLength(seconds = Math.round(m / 1000 * secPerKm).toDouble()), note = listOf(s.note, "≈ $label at target pace").filter { it.isNotBlank() }.joinToString(". "))
         }
