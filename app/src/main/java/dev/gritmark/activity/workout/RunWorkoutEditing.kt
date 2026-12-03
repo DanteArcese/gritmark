@@ -10,6 +10,8 @@ data class EStep(
     val length: String = "",
     /** "" = no target, a zone name, or "4:50-5:00" in the user's pace unit. */
     val pace: String = "",
+    /** One-sided target (#35): only warn when faster (SLOWER) or slower (FASTER) than [pace]. */
+    val limit: PaceLimit? = null,
     val note: String = "",
 )
 
@@ -33,13 +35,14 @@ object RunWorkoutEditing {
         return EStep(
             key(), s.type, s.length.isTime,
             s.length.seconds?.let(::clock) ?: fmtDistance(s.length.meters!!, metric),
-            s.pace?.let { p -> p.zone ?: RunWorkoutTransfer.paceText(p, metric).substringBefore(" ") }.orEmpty(),
+            s.pace?.let { p -> p.zone ?: RunWorkoutTransfer.paceText(p.copy(limit = null).let { q -> if (p.limit == PaceLimit.FASTER) q.copy(fast = q.slow) else q }, metric).substringBefore(" ") }.orEmpty(),
+            s.pace?.limit,
             s.note,
         )
     }
 
     /** Builds the workout, or returns the problems that stop it saving. */
-    fun build(name: String, notes: String, blocks: List<EBlock>, u: UnitSystem): Pair<RunWorkoutDef?, List<String>> {
+    fun build(name: String, notes: String, blocks: List<EBlock>, u: UnitSystem, autoFinish: Boolean? = null): Pair<RunWorkoutDef?, List<String>> {
         val problems = mutableListOf<String>()
         var n = 0
         fun single(e: EStep): RunStep.Single? {
@@ -52,7 +55,13 @@ object RunWorkoutEditing {
             }
             val pace = e.pace.trim().takeIf { it.isNotEmpty() }?.let { p ->
                 val unit = if (p.contains("/")) p else "$p ${if (u == UnitSystem.METRIC) "/km" else "/mi"}"
-                RunWorkoutTransfer.pace(if (p.lowercase() in zones) p else unit).also { if (it == null) problems += "Step $n: pace should look like 5:00 or 4:50-5:00." }
+                val base = if (p.lowercase() in zones) p else unit
+                val text = when (e.limit) {
+                    PaceLimit.SLOWER -> if (p.lowercase() in zones) "$base or slower" else "slower than $base"
+                    PaceLimit.FASTER -> if (p.lowercase() in zones) "$base or faster" else "faster than $base"
+                    null -> base
+                }
+                RunWorkoutTransfer.pace(text).also { if (it == null) problems += "Step $n: pace should look like 5:00 or 4:50-5:00." }
             }
             return RunStep.Single(e.type, len, pace, e.note.trim())
         }
@@ -66,7 +75,7 @@ object RunWorkoutEditing {
         }
         if (name.isBlank()) problems += "Give the workout a name."
         if (steps.isEmpty() && problems.isEmpty()) problems += "Add at least one step."
-        return (if (problems.isEmpty()) RunWorkoutDef(name.trim(), steps, notes.trim()) else null) to problems
+        return (if (problems.isEmpty()) RunWorkoutDef(name.trim(), steps, notes.trim(), autoFinish = autoFinish) else null) to problems
     }
 
     /** Plain numbers are minutes ("12" → 12 min); "1:30" is m:ss; "90 s" also works. */

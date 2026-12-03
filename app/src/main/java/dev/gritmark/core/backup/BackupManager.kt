@@ -81,7 +81,7 @@ class BackupManager @Inject constructor(
         const val ENTRY_INFO = "backup.txt"
         val CURRENT_VERSION: Int get() = SCHEMA_VERSION
         /** Keep in sync with @Database(version = …). Checked by BackupTest. */
-        const val SCHEMA_VERSION = 14
+        const val SCHEMA_VERSION = 15
 
         /** Calendar event ids point into one phone's calendar; they never travel with a backup. */
         internal fun dropDeviceOnlyRows(f: File) {

@@ -3,6 +3,20 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.28 — Timed runs that finish themselves (#35)
+- Optional auto-finish: when a workout's last step ends, Gritmark announces "Workout complete"
+  with your time, distance and pace, counts down 10 seconds (Keep recording to carry on), then
+  saves. Time and distance end exactly at the end of the last step. Works with the screen off and
+  on the treadmill. Set it per workout or as a default in Settings → Recording.
+- One-sided pace targets: "easy or slower", "slower than 11:30 /mi", "faster than 7:00 /mi". In
+  the workout editor pick Range / Not faster / Not slower. Off-pace alerts only fire on the
+  limited side.
+- Move → Workout → "Run for a set time or distance…": a quick 30-minute (or 5 km) run, optionally
+  kept easy, that saves itself at the end.
+- Plan run sessions can have a `time` or `distance` (also editable in the app); Start sets up the
+  quick run for you.
+- The first workout with a pace target asks once whether to turn on off-pace alerts.
+
 ## 0.27.1 — Calendar sync fixes
 - Gritmark's events are now also recognised by the Gritmark link in their description. Google's
   calendar sync can drop the hidden app marker, which left events behind (and duplicated them on

@@ -64,7 +64,7 @@ import dev.gritmark.workout.data.WorkoutSet
         // Calendar sync (v14)
         dev.gritmark.plan.calendar.CalendarEventLink::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -84,6 +84,8 @@ import dev.gritmark.workout.data.WorkoutSet
         AutoMigration(from = 12, to = 13),
         // Calendar event ids written by plan sync
         AutoMigration(from = 13, to = 14),
+        // Plan run sessions: planned time / distance
+        AutoMigration(from = 14, to = 15),
     ],
 )
 @TypeConverters(Converters::class)

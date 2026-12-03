@@ -117,13 +117,26 @@ class ActivityRepository @Inject constructor(
     suspend fun update(a: Activity) = dao.update(a)
 
     /** Replays the stored track, saves final stats and best efforts, then syncs Health Connect. */
-    suspend fun finish(id: Long, now: Long = System.currentTimeMillis()): Activity? {
+    /**
+     * Saves a GPS recording. With [endMovingSeconds] (auto-finish, #35) the track is cut at that
+     * moving time, so time and distance end where the workout did, not when the phone was touched.
+     */
+    suspend fun finish(id: Long, now: Long = System.currentTimeMillis(), endMovingSeconds: Double? = null): Activity? {
         val a = dao.get(id) ?: return null
-        val pts = dao.points(id)
+        var pts = dao.points(id)
+        if (endMovingSeconds != null && pts.size >= 2) {
+            val all = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause)
+            val keep = dev.gritmark.activity.workout.AutoFinish.lastPointIndex(all.points.map { it.movingMs }, endMovingSeconds)
+            all.points.getOrNull(keep)?.let { last ->
+                dao.deletePointsAfter(id, last.sample.time)
+                pts = dao.points(id)
+            }
+        }
         if (pts.size < 2) { dao.delete(a); return null }
         val acc = TrackAccumulator.replay(a.type, pts.map { it.sample() to it.segment }, a.autoPause)
+        val cut = endMovingSeconds != null
         val done = a.copy(
-            endedAt = maxOf(now, pts.last().timestamp),
+            endedAt = if (cut) pts.last().timestamp else maxOf(now, pts.last().timestamp),
             movingSeconds = acc.movingMs / 1000,
             distanceMeters = acc.distance,
             elevationGainMeters = acc.elevationGain,

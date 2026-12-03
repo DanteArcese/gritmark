@@ -161,7 +161,7 @@ object PlanEvents {
     fun duration(s: PlanSession, prefs: CalendarPrefs, run: RunInfo?): Int {
         val base = prefs.slot(s.kind).durationMin
         if (s.kind != SessionKind.RUN || !prefs.runLengthFromWorkout) return base
-        val secs = run?.seconds?.takeIf { it > 0 } ?: return base
+        val secs = (run?.seconds ?: s.targetSeconds)?.takeIf { it > 0 } ?: return base
         // Round up to 5 minutes.
         return (((secs / 60.0) + 4.999).toInt() / 5 * 5).coerceAtLeast(5)
     }

@@ -48,6 +48,9 @@ data class PlanSession(
     val title: String = "",
     val description: String = "",
     val sortOrder: Int = 0,
+    /** A run's planned length without a structured workout (#35): moving time or distance. */
+    val targetSeconds: Double? = null,
+    val targetMeters: Double? = null,
 )
 
 /** A manual "done" or "skipped" for one session on one date. */

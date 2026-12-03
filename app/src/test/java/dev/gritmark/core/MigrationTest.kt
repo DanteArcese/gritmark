@@ -99,4 +99,16 @@ class MigrationTest {
             db.query("SELECT `key`, calendarId FROM calendar_events WHERE eventId = 5").use { c -> c.moveToFirst(); assertEquals("1@2026-12-07", c.getString(0)); assertEquals(3, c.getInt(1)) }
         }
     }
+
+    @Test fun v14ToV15AddsPlannedRunLength() {
+        helper.createDatabase("$dbName-14", 14).use { db ->
+            db.execSQL("INSERT INTO training_plans (id, name, startDate, weeks, active, notes) VALUES (1, 'Plan', '2026-12-07', 4, 1, '')")
+            db.execSQL("INSERT INTO plan_sessions (id, planId, week, weekday, kind, routineId, runWorkoutId, title, description, sortOrder) VALUES (1, 1, NULL, 2, 'RUN', NULL, NULL, 'Easy', '', 0)")
+        }
+        helper.runMigrationsAndValidate("$dbName-14", 15, true).use { db ->
+            db.query("SELECT title, targetSeconds, targetMeters FROM plan_sessions WHERE id = 1").use { c ->
+                c.moveToFirst(); assertEquals("Easy", c.getString(0)); assertEquals(true, c.isNull(1)); assertEquals(true, c.isNull(2))
+            }
+        }
+    }
 }

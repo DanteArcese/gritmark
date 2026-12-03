@@ -49,6 +49,8 @@ class RecordingViewModel @Inject constructor(private val recorder: RecordingCont
     fun pause() = recorder.pause()
     fun resume() = recorder.resume()
     fun skipStep() = recorder.skipStep()
+    fun keepRecording() = recorder.keepRecording()
+    val autoFinished = recorder.autoFinished
     fun finish(distanceM: Double = 0.0, elevationM: Double = 0.0, then: (Long?) -> Unit) = viewModelScope.launch {
         val id = recorder.finish(distanceM, elevationM)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { then(id) }
@@ -64,6 +66,11 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
     var confirmDiscard by remember { mutableStateOf(false) }
     val u = s.unitSystem
     val live = st
+    // Auto-finish (#35) saved the run: open it.
+    val saved by vm.autoFinished.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(saved) {
+        saved?.let { id -> vm.autoFinished.value = null; nav.popBackStack(); nav.navigate(ActivityDetailRoute(id)) }
+    }
 
     Scaffold(topBar = { BackTopBar(live?.type?.title ?: "Recording", { nav.popBackStack() }) }) { p ->
         if (live == null) { EmptyState("Not recording", "Start from the Move tab.", Modifier.padding(p)); return@Scaffold }
@@ -81,6 +88,17 @@ fun RecordingScreen(nav: NavController, vm: RecordingViewModel = hiltViewModel()
                 Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 live.remainingMeters?.let { left ->
                     Text("${live.plannedName ?: "Route"}: ${Format.distance(left, u)} to go", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                }
+                live.autoFinishIn?.let { left ->
+                    androidx.compose.material3.Card(
+                        Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Workout complete. Saving in $left s", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            Button(onClick = vm::keepRecording) { Text("Keep recording") }
+                        }
+                    }
                 }
                 live.workout?.let { WorkoutPanel(it, live.status == RecordingStatus.RECORDING, u, vm::skipStep) }
                 if (live.indoor) Row(Modifier.fillMaxWidth()) { BigStat("Time", Format.clock(live.movingSeconds), Modifier.weight(1f)) }

@@ -88,4 +88,54 @@ class PlanTransferTest {
         assertEquals(1, again.runWorkouts.size)
         db.close()
     }
+
+    @Test fun runSessionTimeAndDistance() = runBlocking {
+        val json = """{ "name": "Easy", "start": "2026-12-07", "weeks": 2, "sessions": [
+            { "day": "Tue", "type": "run", "title": "Easy run", "time": "35 min" },
+            { "day": "Thu", "type": "run", "title": "Steady", "distance": "5 km" },
+            { "day": "Sat", "type": "run", "title": "Bad", "time": "soon" },
+            { "day": "Mon", "type": "lift", "routine": "Lift A", "time": "30 min" } ],
+          "routines": [ { "name": "Lift A", "exercises": [ { "name": "Squat", "sets": 3, "reps": "5" } ] } ] }"""
+        val p = PlanTransfer.parse(json)
+        val runs = p.plan!!.sessions.filter { it.kind == SessionKind.RUN }.associateBy { it.title }
+        assertEquals(2100.0, runs.getValue("Easy run").seconds!!, 0.0)
+        assertEquals(5000.0, runs.getValue("Steady").meters!!, 0.0)
+        assertTrue(p.problems.toString(), p.problems.any { "soon" in it })
+        assertEquals(null, p.plan!!.sessions.first { it.kind == SessionKind.LIFT }.seconds)
+
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(ctx, GritmarkDatabase::class.java).build()
+        val hc = HealthConnectManager(ctx)
+        val settings = dev.gritmark.core.settings.SettingsRepository(ctx)
+        val workouts = WorkoutRepository(db, hc, settings)
+        val acts = ActivityRepository(db, hc)
+        val repo = PlanRepository(db, workouts, acts, dev.gritmark.activity.workout.RunWorkoutRepository(db, acts, settings), settings)
+        val id = repo.importPlan(p.plan!!).planId
+        val stored = db.planDao().sessions(id).filter { it.kind == SessionKind.RUN }.associateBy { it.title }
+        assertEquals(2100.0, stored.getValue("Easy run").targetSeconds!!, 0.0)
+        assertEquals(5000.0, stored.getValue("Steady").targetMeters!!, 0.0)
+        val again = PlanTransfer.parse(repo.exportPlan(id)!!).plan!!.sessions.filter { it.kind == SessionKind.RUN }.associateBy { it.title }
+        assertEquals(2100.0, again.getValue("Easy run").seconds!!, 0.0)
+        assertEquals(5000.0, again.getValue("Steady").meters!!, 0.0)
+        // A changed length shows up as a change on re-import.
+        val changed = PlanTransfer.parse(json.replace("35 min", "40 min")).plan!!
+        val D = dev.gritmark.plan.data.PlanDiff
+        val diff = D.changes(db.planDao().plan(id)!!, db.planDao().sessions(id).map { D.ofStored(it, { "Lift A" }, { null }) }, changed, changed.sessions.map(D::ofDraft))
+        assertTrue(diff.toString(), diff.any { "details" in it })
+        db.close()
+    }
+
+    @Test fun typedRunLengths() {
+        assertEquals(1800.0 to null, dev.gritmark.plan.ui.parseRunLength("30 min"))
+        assertEquals(1800.0 to null, dev.gritmark.plan.ui.parseRunLength("30"))
+        assertEquals(1800.0 to null, dev.gritmark.plan.ui.parseRunLength("30 m"))
+        assertEquals(2700.0 to null, dev.gritmark.plan.ui.parseRunLength("45:00"))
+        assertEquals(null to 400.0, dev.gritmark.plan.ui.parseRunLength("400 m"))
+        assertEquals(null to 5000.0, dev.gritmark.plan.ui.parseRunLength("5 km"))
+        assertEquals(3 * 1609.344, dev.gritmark.plan.ui.parseRunLength("3 mi")!!.second!!, 1e-6)
+        assertEquals(null, dev.gritmark.plan.ui.parseRunLength("soon"))
+        assertEquals("30 min", dev.gritmark.plan.ui.runLengthText(1800.0, null))
+        assertEquals("5 km", dev.gritmark.plan.ui.runLengthText(null, 5000.0))
+        assertEquals("3.1 mi", dev.gritmark.plan.ui.runLengthText(null, 3.1 * 1609.344))
+    }
 }

@@ -20,6 +20,7 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 | 12 | activities.indoor |
 | 13 | exercises.usesBar / barKg; routine_exercises.warmups; workout_exercises.warmups |
 | 14 | calendar_events (plan → device calendar sync; emptied in backups) |
+| 15 | plan_sessions.targetSeconds / targetMeters (planned run length, #35) |
 
 ## Core
 - **UserSettings** (DataStore, not Room): unit system, body weight (kept equal to the latest
@@ -106,7 +107,8 @@ Kept in sync with the Room entities. Schema JSON for each version is in `app/sch
 - **TrainingPlan**: id, name, startDate (day 1 of week 1), weeks, active (at most one), notes
 - **PlanSession**: id, planId, week? (null = every week), weekday (1 = Mon … 7 = Sun), kind
   (LIFT, RUN, OTHER), routineId? (SET NULL if the routine is deleted), runWorkoutId? (for
-  structured runs, issue #3), title, description, sortOrder. A session with a `week` replaces
+  structured runs, issue #3), title, description, sortOrder, targetSeconds? / targetMeters? (a
+  run's planned time or distance without a workout, v15; Start sets up a quick run). A session with a `week` replaces
   that weekday's every-week sessions of the same kind in that week.
 - **PlanMark**: sessionId + date → DONE or SKIPPED (manual). Otherwise status is derived
   (`plan/data/PlanSchedule.kt`): a lift is done by any workout finished that day (its own routine

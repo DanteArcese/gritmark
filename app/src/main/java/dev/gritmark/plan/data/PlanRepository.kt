@@ -184,6 +184,7 @@ class PlanRepository @Inject constructor(
                     planId = planId, week = s.week, weekday = s.weekday, kind = s.kind, routineId = rid,
                     runWorkoutId = s.workout?.let { n -> runByName[PlanTransfer.key(n)]?.id ?: null.also { unresolved += n } },
                     title = s.title.ifBlank { s.routine.orEmpty() }, description = s.description, sortOrder = i,
+                    targetSeconds = s.seconds, targetMeters = s.meters,
                 )
             }
             if (old == null) dao.insertSessions(fresh) else reconcile(planId, fresh)

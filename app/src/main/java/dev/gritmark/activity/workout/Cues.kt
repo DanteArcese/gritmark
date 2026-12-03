@@ -18,6 +18,18 @@ object Cues {
 
     fun finished(): Cue = Cue("Workout complete. Keep recording to cool down, or finish when you're ready.", alert = true)
 
+    /** Auto-finish (#35): "Workout complete, 20 minutes, 1.86 miles, average 10:49 per mile. Saving in 10 seconds." */
+    fun finishedSummary(seconds: Double, meters: Double, u: UnitSystem, indoor: Boolean): Cue {
+        val metric = u == UnitSystem.METRIC
+        val parts = mutableListOf("Workout complete", durationWords(Math.round(seconds).toDouble()))
+        if (!indoor && meters > 50) {
+            parts += distanceWords(meters, metric).let { if (!metric && meters < 800) "${Format.number(meters / 1609.344, 2)} miles" else it }
+            val perUnit = seconds / (meters / if (metric) 1000.0 else 1609.344)
+            parts += "average ${clockWords(perUnit)} per ${if (metric) "kilometer" else "mile"}"
+        }
+        return Cue(parts.joinToString(", ") + ". Saving in ${AutoFinish.COUNTDOWN_SECONDS} seconds.", alert = true)
+    }
+
     fun split(n: Int, totalSeconds: Long, splitSeconds: Double, u: UnitSystem): Cue {
         val unit = if (u == UnitSystem.METRIC) (if (n == 1) "kilometer" else "kilometers") else (if (n == 1) "mile" else "miles")
         return Cue("$n $unit. Time ${clockWords(totalSeconds.toDouble())}. Split ${clockWords(splitSeconds)}.", alert = false)
@@ -25,10 +37,11 @@ object Cues {
 
     fun paceWords(p: PaceTarget, metric: Boolean): String? {
         val k = if (metric) 1.0 else 1.609344
-        val fast = (p.fast ?: return null) * k; val slow = (p.slow ?: p.fast) * k
+        val (fast, slow) = p.bounds ?: return null
         val unit = if (metric) "per kilometer" else "per mile"
-        val mid = (fast + slow) / 2
-        return "target ${clockWords(mid)} $unit"
+        if (slow == null) return "no faster than ${clockWords(fast!! * k)} $unit"
+        if (fast == null) return "faster than ${clockWords(slow * k)} $unit"
+        return "target ${clockWords((fast + slow) / 2 * k)} $unit"
     }
 
     fun durationWords(s: Double): String {
@@ -103,11 +116,14 @@ class CueTracker(private val splitMeters: Double) {
     fun feed(
         steps: List<FlatStep>, index: Int?, done: Boolean, meters: Double, movingSeconds: Long, spokenSplits: Boolean, u: UnitSystem,
         plan: PacePlan? = null, planName: String = "", currentSecPerKm: Double? = null, offPaceAlerts: Boolean = false,
+        autoFinish: Boolean = false, endMark: Pair<Double, Double>? = null, indoor: Boolean = false,
     ): List<Cue> {
         val out = mutableListOf<Cue>()
         if (index != null && index != lastIndex) {
             when {
                 plan != null && done -> if (lastIndex != null) out += PlanCues.finished(plan, PacePlans.finishSeconds(plan, meters, movingSeconds.toDouble()))
+                    .let { c -> if (autoFinish) c.copy(speech = c.speech + " Saving in ${AutoFinish.COUNTDOWN_SECONDS} seconds.") else c }
+                done && autoFinish -> if (lastIndex != null) out += Cues.finishedSummary(endMark?.second ?: movingSeconds.toDouble(), endMark?.first ?: meters, u, indoor)
                 plan != null -> if (lastIndex == null) out += PlanCues.start(plan, planName)
                 done -> if (lastIndex != null) out += Cues.finished()
                 else -> out += Cues.stepStart(steps[index], steps.size, u)

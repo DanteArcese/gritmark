@@ -25,7 +25,7 @@ any plan from the same screen.
     { "day": "Tue", "type": "run", "title": "Intervals: 6 x 400 m", "description": "10 min easy, 6 x 400 m @ 8:15/mi w/ 90 s jog, 5 min easy", "weeks": "1-4" },
     { "day": "Tue", "type": "run", "title": "Tempo", "description": "20 min easy with 12 min tempo in the middle", "weeks": [5, 6, 8, 9, 10, 11] },
     { "day": "Tue", "type": "run", "title": "5K time trial", "week": 7 },
-    { "day": "Thu", "type": "run", "title": "Easy run", "description": "30-40 min conversational" },
+    { "day": "Thu", "type": "run", "title": "Easy run", "time": "35 min", "description": "Conversational" },
     { "day": "Sat", "type": "run", "title": "Long run", "description": "45-60 min easy" },
     { "day": "Mon", "type": "lift", "routine": "Lift A", "title": "Deload", "description": "Same weights, half the sets", "week": 12 }
   ],
@@ -48,6 +48,7 @@ any plan from the same screen.
 | `sessions[].type` | `lift`, `run` or `other`. A session with `routine` is a lift |
 | `sessions[].routine` | For lifts: a routine name (existing, or defined in `routines`) |
 | `sessions[].workout` | For runs: a run workout name (existing, or defined in `runWorkouts`); Start then picks it on Move |
+| `sessions[].time`, `distance` | For runs without a `workout`: how long, e.g. `"30 min"`, `"45:00"`, `"5 km"`, `"3 mi"`. Start then sets up a quick run that finishes and saves itself at the end (if auto-finish is on in Settings). Without these, a length like "30 min" in the title or description is used |
 | `sessions[].title`, `description` | Free text shown on Today and in the week view |
 | `sessions[].week` | Only in that week. Omit (or `"all"`) for every week |
 | `sessions[].weeks` | Several specific weeks: `[1, 2, 3]` or `"1-4"` |
@@ -66,7 +67,7 @@ hand. Past sessions that weren't done show as missed.
 
 > Write my training plan for the Gritmark app as JSON with `name`, `start` (YYYY-MM-DD),
 > `weeks`, and `sessions` (each with `day` Mon–Sun, `type` lift/run/other, `routine` for lifts,
-> `title` and `description` for runs, `workout` naming a structured run, and `week` or `weeks` when a session only applies to
+> `title` and `description` for runs, `time` ("30 min") or `distance` ("5 km") for simple runs, `workout` naming a structured run, and `week` or `weeks` when a session only applies to
 > certain weeks). Define structured runs in `runWorkouts` (format: steps with `type`, `time` or `distance`, `pace`, and `repeat` blocks). Include the lifting routines in `routines` (each with `name` and `exercises`
 > having `name`, `sets`, `reps` like "6-8", `rest` in seconds). Reply with only the JSON in a
 > code block. My program: …

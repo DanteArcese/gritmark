@@ -159,6 +159,8 @@ class RunWorkoutEditViewModel @Inject constructor(
     val name = MutableStateFlow("")
     val notes = MutableStateFlow("")
     val blocks = MutableStateFlow<List<EBlock>>(emptyList())
+    /** Finish and save at the end (#35): null = Settings default. */
+    val autoFinish = MutableStateFlow<Boolean?>(null)
     val problems = MutableStateFlow<List<String>>(emptyList())
     val settings = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, UserSettings())
 
@@ -166,7 +168,7 @@ class RunWorkoutEditViewModel @Inject constructor(
         viewModelScope.launch {
             val u = settingsRepo.settings.first().unitSystem
             val def = if (id > 0) repo.get(id)?.def() else null
-            if (def != null) { name.value = def.name; notes.value = def.notes; blocks.value = RunWorkoutEditing.toEdit(def, u) }
+            if (def != null) { name.value = def.name; notes.value = def.notes; autoFinish.value = def.autoFinish; blocks.value = RunWorkoutEditing.toEdit(def, u) }
             else blocks.value = listOf(
                 EBlock(RunWorkoutEditing.key(), null, listOf(EStep(RunWorkoutEditing.key(), StepType.WARMUP, true, "10", "easy"))),
                 EBlock(RunWorkoutEditing.key(), 5, listOf(
@@ -202,12 +204,13 @@ class RunWorkoutEditViewModel @Inject constructor(
     }
 
     fun save(done: () -> Unit) = viewModelScope.launch {
-        val (def, errs) = RunWorkoutEditing.build(name.value, notes.value, blocks.value, settings.value.unitSystem)
+        val (def, errs) = RunWorkoutEditing.build(name.value, notes.value, blocks.value, settings.value.unitSystem, autoFinish.value)
         problems.value = errs
         if (def != null) { repo.save(id, def); done() }
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RunWorkoutEditScreen(nav: NavController, vm: RunWorkoutEditViewModel = hiltViewModel()) {
     val name by vm.name.collectAsStateWithLifecycle()
@@ -227,7 +230,7 @@ fun RunWorkoutEditScreen(nav: NavController, vm: RunWorkoutEditViewModel = hiltV
                 val unit = if (u == UnitSystem.METRIC) "/km" else "/mi"
                 Text(
                     "Time: minutes (12), m:ss (1:30) or seconds (90 s). Distance: meters (400) or km/mi (1.5 km, 1 mi). " +
-                        "Pace: a zone from your running goal, or a range like 4:50-5:00 ($unit).",
+                        "Pace: a zone from your running goal, or a range like 4:50-5:00 ($unit). \"Not faster\" only warns when you go faster (easy runs).",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -252,6 +255,17 @@ fun RunWorkoutEditScreen(nav: NavController, vm: RunWorkoutEditViewModel = hiltV
                             StepEditor(st, u, onChange = { vm.updateStep(b.key, it) }, onRemove = { vm.removeStep(b.key, st.key) })
                         }
                         if (b.repeat != null) TextButton(onClick = { vm.addInner(b.key) }) { Text("Add step to repeat") }
+                    }
+                }
+            }
+            item {
+                val af by vm.autoFinish.collectAsStateWithLifecycle()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("When the last step ends", style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(af == null, { vm.autoFinish.value = null }, { Text("Default (${if (s.autoFinish) "finish" else "keep recording"})") })
+                        FilterChip(af == true, { vm.autoFinish.value = true }, { Text("Finish & save") })
+                        FilterChip(af == false, { vm.autoFinish.value = false }, { Text("Keep recording") })
                     }
                 }
             }
@@ -308,6 +322,11 @@ private fun StepEditor(st: EStep, u: UnitSystem, onChange: (EStep) -> Unit, onRe
             if (custom) st.pace else "", { onChange(st.copy(pace = it)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text("Custom pace ${if (u == UnitSystem.METRIC) "/km" else "/mi"}, e.g. 4:50-5:00") },
         )
+        if (st.pace.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(st.limit == null, { onChange(st.copy(limit = null)) }, { Text("Range") })
+            FilterChip(st.limit == PaceLimit.SLOWER, { onChange(st.copy(limit = PaceLimit.SLOWER)) }, { Text("Not faster") })
+            FilterChip(st.limit == PaceLimit.FASTER, { onChange(st.copy(limit = PaceLimit.FASTER)) }, { Text("Not slower") })
+        }
         OutlinedTextField(st.note, { onChange(st.copy(note = it)) }, singleLine = true, label = { Text("Note (spoken)") }, modifier = Modifier.fillMaxWidth())
     }
 }
