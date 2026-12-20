@@ -15,11 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
-import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import dagger.hilt.android.AndroidEntryPoint
 import dev.gritmark.MainActivity
 import dev.gritmark.R
@@ -54,22 +49,7 @@ class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var updates: Job? = null
     private var requesting = false
-    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
-
-    private val callback = object : LocationCallback() {
-        override fun onLocationResult(result: LocationResult) {
-            result.locations.forEach { l ->
-                controller.onLocation(
-                    GpsSample(
-                        time = l.time, lat = l.latitude, lon = l.longitude,
-                        altitude = if (l.hasAltitude()) l.altitude else null,
-                        accuracy = if (l.hasAccuracy()) l.accuracy.toDouble() else 50.0,
-                        speed = if (l.hasSpeed()) l.speed.toDouble() else null,
-                    )
-                )
-            }
-        }
-    }
+    private val location by lazy { dev.gritmark.core.platform.Platform.location(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -119,26 +99,23 @@ class RecordingService : Service() {
         return START_STICKY
     }
 
-    @SuppressLint("MissingPermission") // checked in onStartCommand
     private fun startLocation() {
         if (requesting) return
         requesting = true
-        val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-            .setMinUpdateIntervalMillis(1000L)
-            .setWaitForAccurateLocation(true)
-            .build()
-        client.requestLocationUpdates(req, callback, Looper.getMainLooper())
+        location.start { f ->
+            controller.onLocation(GpsSample(time = f.time, lat = f.lat, lon = f.lon, altitude = f.altitude, accuracy = f.accuracy ?: 50.0, speed = f.speed))
+        }
     }
 
     private fun stopEverything() {
-        if (requesting) client.removeLocationUpdates(callback)
+        if (requesting) location.stop()
         requesting = false
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        if (requesting) client.removeLocationUpdates(callback)
+        if (requesting) location.stop()
         cues.shutdown()
         scope.cancel()
         super.onDestroy()

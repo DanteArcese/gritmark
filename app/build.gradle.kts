@@ -17,9 +17,22 @@ val localProps = Properties().apply {
 }
 fun secret(name: String): String = System.getenv(name)?.takeIf { it.isNotBlank() } ?: localProps.getProperty(name, "")
 
-// Release builds from GitHub Actions set GRITMARK_BUILD_NUMBER (the workflow run number).
-// It drives versionCode/versionName and enables the in-app updater. Local builds use 0.
-val buildNumber = System.getenv("GRITMARK_BUILD_NUMBER")?.toIntOrNull() ?: 0
+// Release builds from GitHub Actions set GRITMARK_BUILD_NUMBER (the workflow run number), which
+// drives versionCode/versionName (and enables the in-app updater). Every release is tagged
+// v0.6.<build>, so a build from that tag (F-Droid) derives the same number from the tag;
+// `-PgritmarkBuild=<n>` overrides both. Other local builds use 0.
+fun buildNumberFromTag(): Int? = runCatching {
+    val out = providers.exec {
+        commandLine("git", "describe", "--tags", "--exact-match", "--match", "v0.6.*", "HEAD")
+        workingDir = rootDir
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    Regex("""^v0\.6\.(\d+)$""").find(out)?.groupValues?.get(1)?.toInt()
+}.getOrNull()
+val buildNumber = System.getenv("GRITMARK_BUILD_NUMBER")?.toIntOrNull()
+    ?: (findProperty("gritmarkBuild") as String?)?.toIntOrNull()
+    ?: buildNumberFromTag()
+    ?: 0
 val releaseKeystore = System.getenv("GRITMARK_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
@@ -38,6 +51,22 @@ android {
         buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
         // Where the in-app updater looks for new releases.
         buildConfigField("String", "UPDATE_REPO", "\"DanteArcese/gritmark\"")
+    }
+
+    // Two builds of the same app: "github" (GitHub Releases / Obtainium: self-updater, Google's
+    // fused location and ML Kit barcodes) and "fdroid" (free software only: Android's GPS provider,
+    // ZXing barcodes, no self-updater; F-Droid builds and signs it). A future Play build would be
+    // a third flavour without the self-updater.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
     }
 
     signingConfigs {
@@ -107,13 +136,15 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-    implementation(libs.mlkit.barcode)
-    implementation(libs.play.services.location)
+    "githubImplementation"(libs.mlkit.barcode)
+    "githubImplementation"(libs.play.services.location)
+    "fdroidImplementation"(libs.zxing.core)
     implementation(libs.osmdroid)
     implementation(libs.work.runtime)
     implementation(libs.androidx.lifecycle.process)
 
     testImplementation(libs.junit)
+    "testFdroidImplementation"(libs.zxing.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.room.testing)

@@ -28,7 +28,7 @@ offline, it keeps health data on the phone, and it stays simple.
 
 ## Tests
 ```bash
-./gradlew testDebugUnitTest lintDebug
+./gradlew testGithubDebugUnitTest testFdroidDebugUnitTest lintGithubDebug
 ```
 Tests run on the JVM with Robolectric (no emulator), including end-to-end UI flows. Put
 tricky logic (unit conversion, PRs, GPS math, nutrient totals) in pure functions with unit tests.

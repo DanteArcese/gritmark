@@ -60,7 +60,7 @@ class UpdateManager @Inject constructor(
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state
 
-    val supported: Boolean get() = BuildConfig.BUILD_NUMBER > 0
+    val supported: Boolean get() = BuildConfig.SELF_UPDATE && BuildConfig.BUILD_NUMBER > 0
     val currentVersion: String get() = BuildConfig.VERSION_NAME
 
     /** Android needs the user's one-time OK ("Install unknown apps") before Gritmark can install. */

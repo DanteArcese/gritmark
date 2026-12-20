@@ -3,6 +3,12 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.30 — F-Droid-ready build
+- A second build, `fdroid`, made only of free software: Android's own GPS for recording,
+  ZXing for barcodes and no self-updater (F-Droid handles updates). The GitHub build is unchanged.
+- Versions now come from the release tags, so F-Droid can build any release from source.
+- `docs/DISTRIBUTION.md`: Obtainium, the F-Droid submission steps and the Google Play plan.
+
 ## 0.29.1 — Install with Obtainium
 - README: step-by-step install and updates through Obtainium, as an alternative to the built-in
   updater.

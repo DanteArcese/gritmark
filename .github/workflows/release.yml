@@ -31,7 +31,10 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Test and lint
-        run: ./gradlew --no-configuration-cache testDebugUnitTest lintDebug
+        # Both builds: "github" (what this workflow releases) and "fdroid" (free-software-only,
+        # built and signed by F-Droid from the release tag). assembleFdroidRelease proves the
+        # F-Droid build compiles and shrinks without any secrets.
+        run: ./gradlew --no-configuration-cache testGithubDebugUnitTest testFdroidDebugUnitTest lintGithubDebug lintFdroidDebug assembleFdroidRelease
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -77,14 +80,14 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gritmark.p12"
           export GRITMARK_KEYSTORE="$RUNNER_TEMP/gritmark.p12"
-          ./gradlew --no-configuration-cache assembleRelease
+          ./gradlew --no-configuration-cache assembleGithubRelease
           rm -f "$RUNNER_TEMP/gritmark.p12"
           VERSION="0.6.${GRITMARK_BUILD_NUMBER}"
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/gritmark-${VERSION}.apk"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "out/gritmark-${VERSION}.apk"
           (cd out && sha256sum "gritmark-${VERSION}.apk" > "gritmark-${VERSION}.apk.sha256")
           # R8 mapping: lets crash reports from this exact build be de-obfuscated (retrace).
-          cp app/build/outputs/mapping/release/mapping.txt "out/gritmark-${VERSION}-mapping.txt"
+          cp app/build/outputs/mapping/githubRelease/mapping.txt "out/gritmark-${VERSION}-mapping.txt"
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release

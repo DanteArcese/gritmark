@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import androidx.navigation.toRoute
-import com.google.android.gms.location.LocationServices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gritmark.activity.data.ActivityRepository
 import dev.gritmark.activity.track.ActivityType
@@ -266,10 +265,8 @@ fun RoutePlannerScreen(nav: NavController, vm: RoutePlannerViewModel = hiltViewM
     fun hasLocation() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     fun locate(center: Boolean) {
         if (!hasLocation()) return
-        val client = LocationServices.getFusedLocationProviderClient(context)
-        runCatching {
-            client.getCurrentLocation(com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-                .addOnSuccessListener { l -> if (l != null) { if (center) vm.located(l.latitude to l.longitude) else vm.here.value = l.latitude to l.longitude } }
+        dev.gritmark.core.platform.Platform.location(context).current { l ->
+            if (l != null) { if (center) vm.located(l.lat to l.lon) else vm.here.value = l.lat to l.lon }
         }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->

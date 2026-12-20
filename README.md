@@ -82,7 +82,7 @@ No account. No server. No ads.
 | **Android 9+** | [**Latest APK from GitHub Releases**](https://github.com/DanteArcese/gritmark/releases/latest) — every push to `main` publishes a new signed build |
 | **Updates** | Built in: **Settings → Updates**. Gritmark checks GitHub every few hours and installs new versions itself |
 | **Obtainium** | Install and update straight from GitHub with [Obtainium](https://github.com/ImranR98/Obtainium) (see below) |
-| **Other stores** | F-Droid is in progress; Google Play is a long-term goal |
+| **Other stores** | F-Droid is in progress; Google Play is a long-term goal ([details](docs/DISTRIBUTION.md)) |
 
 1. On your phone, open the latest release and download `gritmark-<version>.apk`.
 2. Open it and allow your browser to install apps when Android asks.
@@ -125,7 +125,7 @@ Requirements: JDK 17+ and the Android SDK (or just Android Studio), a phone on A
 git clone https://github.com/DanteArcese/gritmark.git && cd gritmark
 echo "USDA_API_KEY=your-free-key" >> local.properties   # https://fdc.nal.usda.gov/api-key-signup
 ./gradlew installDebug          # build and install on a USB-connected phone
-./gradlew testDebugUnitTest     # JVM + Robolectric tests, no device needed
+./gradlew testGithubDebugUnitTest   # JVM + Robolectric tests, no device needed
 ```
 
 Local builds can't self-update (they're signed with your debug key). Kotlin · Jetpack Compose ·
