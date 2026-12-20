@@ -74,7 +74,11 @@ in as GitHub issues (sections 9–11). Open items are the optional ones in secti
 - [x] In-app updater: background check every ~3 h, verified download, PackageInstaller install;
       never during a workout, recording or while the app is open.
 - [x] AGPL-3.0 license, README, contributing/security docs, issue templates, fastlane metadata.
-- [ ] F-Droid / Play Store listing (needs a privacy policy and policy review first; see Known limits).
+- [x] Obtainium: install and update from GitHub Releases (README).
+- [~] F-Droid: `fdroid` flavour (free software only), tag-based versions, draft metadata done;
+      submission by the owner, ideally after 6 months public (June 2027). See `docs/DISTRIBUTION.md`.
+- [ ] Google Play (long term): `play` flavour without the updater, privacy policy, closed test
+      with 12 testers for 14 days, policy declarations. See `docs/DISTRIBUTION.md`.
 
 ## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
 Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.

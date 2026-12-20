@@ -1,4 +1,4 @@
-# Versions checked against maven.google.com / Maven Central on 2026-11-30.
+# Versions checked against maven.google.com / Maven Central on 2026-11-30 (zxing 2026-12-20).
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
@@ -20,6 +20,7 @@ okhttp = "5.5.1"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
 playLocation = "21.4.0"
+zxing = "3.6.0"
 osmdroid = "6.1.20"
 work = "2.12.0"
 robolectric = "4.18.1"
@@ -56,6 +57,7 @@ camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cam
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 osmdroid = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }

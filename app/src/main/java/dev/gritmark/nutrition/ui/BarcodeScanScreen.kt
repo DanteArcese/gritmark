@@ -42,10 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import androidx.navigation.toRoute
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.gritmark.core.ui.nav.BackTopBar
 import dev.gritmark.nutrition.data.NutritionRepository
@@ -147,7 +143,6 @@ fun BarcodeScanScreen(nav: NavController, vm: BarcodeScanViewModel = hiltViewMod
 private fun Row(content: @Composable () -> Unit) =
     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) { content() }
 
-@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 private fun CameraPreview(active: Boolean, onCode: (String) -> Unit, onError: (String) -> Unit) {
     val context = LocalContext.current
@@ -155,15 +150,7 @@ private fun CameraPreview(active: Boolean, onCode: (String) -> Unit, onError: (S
     val isActive by androidx.compose.runtime.rememberUpdatedState(active)
     val codeCallback by androidx.compose.runtime.rememberUpdatedState(onCode)
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val scanner = remember {
-        runCatching {
-            BarcodeScanning.getClient(
-                BarcodeScannerOptions.Builder().setBarcodeFormats(
-                    Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
-                ).build()
-            )
-        }.getOrNull()
-    }
+    val scanner = remember { dev.gritmark.core.platform.Platform.barcodeDecoder() }
     if (scanner == null) { LaunchedEffect(Unit) { onError("the barcode reader couldn't start") }; return }
     val analysis = remember { ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build() }
     val preview = remember { Preview.Builder().build() }
@@ -173,14 +160,10 @@ private fun CameraPreview(active: Boolean, onCode: (String) -> Unit, onError: (S
     DisposableEffect(Unit) {
         analysis.setAnalyzer(executor) { proxy ->
             try {
-                val media = proxy.image
-                if (closed.get() || !isActive || media == null) { proxy.close(); return@setAnalyzer }
-                scanner.process(InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees))
-                    .addOnSuccessListener { codes ->
-                        val c = codes.firstNotNullOfOrNull { it.rawValue } ?: return@addOnSuccessListener
-                        ContextCompat.getMainExecutor(context).execute { if (!closed.get()) codeCallback(c) }
-                    }
-                    .addOnCompleteListener { proxy.close() }
+                if (closed.get() || !isActive) { proxy.close(); return@setAnalyzer }
+                scanner.decode(proxy) { c ->
+                    if (c != null) ContextCompat.getMainExecutor(context).execute { if (!closed.get()) codeCallback(c) }
+                }
             } catch (e: Exception) {
                 proxy.close() // e.g. the scanner was closed between frames
             }

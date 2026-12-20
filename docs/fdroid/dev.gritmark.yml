@@ -1,0 +1,33 @@
+# Draft build metadata for F-Droid's fdroiddata repository (metadata/dev.gritmark.yml).
+# Before submitting: replace N with the build number of the newest release tag v0.6.N (made after
+# the "fdroid" flavour landed), set versionCode/CurrentVersionCode to 1000 + N, and delete all
+# comment lines (see docs/DISTRIBUTION.md).
+Categories:
+  - Sports & Health
+License: AGPL-3.0-or-later
+SourceCode: https://github.com/DanteArcese/gritmark
+IssueTracker: https://github.com/DanteArcese/gritmark/issues
+Changelog: https://github.com/DanteArcese/gritmark/blob/main/CHANGELOG.md
+
+AutoName: Gritmark
+
+RepoType: git
+Repo: https://github.com/DanteArcese/gritmark.git
+
+Builds:
+  - versionName: 0.6.N
+    versionCode: 1000 + N
+    commit: v0.6.N
+    subdir: app
+    gradle:
+      - fdroid
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v0\.6\.\d+$
+# Release tags are v0.6.<build>; versionCode = 1000 + build (app/build.gradle.kts derives both
+# from the tag when it builds).
+UpdateCheckData: '|^v0\.6\.(\d+)$||^v(0\.6\.\d+)$'
+VercodeOperation:
+  - 1000 + %c
+CurrentVersion: 0.6.N
+CurrentVersionCode: 1000 + N

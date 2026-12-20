@@ -406,7 +406,12 @@ private fun UpdatesSection(vm: SettingsViewModel, s: UserSettings) {
     if (!vm.updates.supported) {
         ListItem(
             headlineContent = { Text("Version ${vm.updates.currentVersion}") },
-            supportingContent = { Text("This is a local build. Automatic updates work in the builds from GitHub Releases.") },
+            supportingContent = {
+                Text(
+                    if (!dev.gritmark.BuildConfig.SELF_UPDATE) "Updates come from the app store you installed Gritmark from (F-Droid)."
+                    else "This is a local build. Automatic updates work in the builds from GitHub Releases."
+                )
+            },
         )
         return
     }

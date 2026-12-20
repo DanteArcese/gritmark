@@ -37,8 +37,13 @@ with Claude Code, one milestone at a time.
 - Health Connect for exchanging workouts, exercise routes, nutrition and weight with other apps
 - Food data: **USDA FoodData Central** API (search + nutrients; free key) and
   **Open Food Facts** API (barcode lookup; no key, set a descriptive User-Agent)
-- Barcode: CameraX + ML Kit barcode scanning
-- GPS: Fused Location Provider in a foreground service (`foregroundServiceType="location"`)
+- Barcode: CameraX + ML Kit barcode scanning (`github` build) / ZXing (`fdroid` build)
+- GPS: Fused Location Provider (`github`) / Android's GPS provider (`fdroid`) in a foreground
+  service (`foregroundServiceType="location"`)
+- Two flavours (`docs/DISTRIBUTION.md`): `github` (GitHub Releases, self-updater) and `fdroid`
+  (free software only, no updater). Flavour code lives in `app/src/<flavour>/` behind
+  `core/platform/Platform.kt`; never add a proprietary library outside the `github` source set.
+  Tests: `./gradlew testGithubDebugUnitTest testFdroidDebugUnitTest lintGithubDebug`.
 - Maps for routes: osmdroid with OpenStreetMap tiles (owner's choice). Route planner helpers,
   approved by the owner 2026-11-30: **Photon** (photon.komoot.io, place search; sends only the
   typed text and map centre) and **BRouter** (brouter.de, snap to roads/paths; sends only the two
@@ -47,8 +52,8 @@ with Claude Code, one milestone at a time.
   Android's `CalendarContract` provider (`plan/calendar/`). Gritmark makes no network call for it;
   Android syncs a Google calendar itself. Only plan/session details go into events, never food,
   body or location data.
-- Releases: `.github/workflows/release.yml` publishes a signed APK to GitHub Releases on every
-  push to `main`; the in-app updater (`core/update/`) installs it. Update checks only call
+- Releases: `.github/workflows/release.yml` publishes a signed `github` APK to GitHub Releases on every
+  push to `main`, tagged `v0.6.<build>` (F-Droid builds `fdroid` from those tags); the in-app updater (`core/update/`) installs it. Update checks only call
   `api.github.com` / GitHub release downloads and send no user data.
 - Units: support both metric and imperial from day one; store SI units internally
   (kg, meters, seconds, grams/mg/µg)
