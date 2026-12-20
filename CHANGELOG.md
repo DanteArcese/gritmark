@@ -3,6 +3,15 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.29 — Automatic backups
+- Settings → Backup → Automatic backup (off by default): daily or weekly, to a folder you choose
+  (a new dated copy each time; the last 5 are kept) or to one file that's replaced each time,
+  which is the way to use Google Drive if its picker doesn't offer folders.
+- Settings shows when the last backup ran; a failed backup sends one notification and shows the
+  reason. "Back up now" runs one straight away.
+- Backups are built completely before being written, so a failure never replaces a good backup
+  with a broken one. The backup location stays on this phone (it isn't included in backups).
+
 ## 0.28 — Timed runs that finish themselves (#35)
 - Optional auto-finish: when a workout's last step ends, Gritmark announces "Workout complete"
   with your time, distance and pace, counts down 10 seconds (Keep recording to carry on), then

@@ -2,11 +2,14 @@
 
 Work top to bottom. Every milestone ends with an app that builds, runs and is useful.
 
+Status (2026-12-20): milestones 1–5 and 7 are done and the app is in daily use; new work comes
+in as GitHub issues (sections 9–11). Open items are the optional ones in section 6.
+
 ## 0. Owner setup (by hand)
-- [ ] Install Android Studio; enable Developer options + USB debugging on the phone.
-- [ ] Get a free USDA FoodData Central API key (https://fdc.nal.usda.gov/api-key-signup) —
-      needed from Milestone 3. Put it in `local.properties` as `USDA_API_KEY=...`.
-- [ ] Make sure Health Connect is available on the phone (built into Android 14+; app on older).
+- [x] Phone set up: app installed from GitHub Releases and updating itself; Health Connect available.
+- [x] Release signing secrets in GitHub Actions.
+- USDA FoodData Central API key: the `USDA_API_KEY` Actions secret (and `local.properties` for
+  local builds). Without it, food search uses USDA's rate-limited `DEMO_KEY`.
 
 ## 1. Skeleton
 - [x] Kotlin + Compose project in `app/`, package `dev.gritmark`, Material 3, Hilt, Room.
@@ -58,26 +61,20 @@ Work top to bottom. Every milestone ends with an app that builds, runs and is us
 
 ## 6. Later / optional
 - [x] Backup/restore to a file (Settings → Backup; pick Google Drive in the file picker to store it there).
+- [x] Automatic backup: daily or weekly to a chosen folder (last 5 kept) or one file replaced
+      each time (Settings → Backup → Automatic backup).
+- [~] Import from other apps: Strong, Hevy and generic CSV lifting history, GPX routes done;
+      Liftoff needs an export sample (#8); FIT activity files not yet.
 - [ ] Wear OS companion for logging sets and recording runs.
 - [ ] Heart rate via Bluetooth chest strap or Health Connect.
-- [ ] Import from other apps (CSV from Strong/Liftoff exports, GPX/FIT files).
+- [ ] Optional cloud sync (no backend today; would need an owner decision, see section 8).
 
-## 9. Owner feedback round 1
-- [x] Routine import/export as JSON (Train → ⋮), Share → Gritmark from other apps, format in
-      `docs/ROUTINE_FORMAT.md` with a prompt for AI assistants.
-- [x] Route planning: tap points on a map (straight segments), loop / out-and-back, estimated
-      time from your own pace, GPX import; pick a route before starting and see it while recording.
-- [x] Barcode scanner crash: camera now stays bound for the whole screen and is torn down in a
-      safe order (analyzer → unbind → scanner → thread).
-- [x] Clear messages for network failures (offline vs. DNS blocked vs. timeout).
-- [x] In-app feedback → pre-filled GitHub issue; crash reports captured locally and offered on Today.
-- [ ] Road-following route planning (needs a routing service; sends route points off the phone —
-      owner decision).
-
-## 10. Owner feature requests (GitHub issues)
-- [x] #2 Training plans (dated multi-week schedule, Today card, week view, JSON import/export).
-- [x] #4 Lifting progression · [x] #5 Running goal · [x] #3 Structured runs · [x] #6 Reminders ·
-      [~] #8 History import (Strong, Hevy, generic CSV done; Liftoff needs an export sample; FIT runs not yet) · [x] #7 Body measurements
+## 7. Distribution
+- [x] Signed release APK on every push (GitHub Actions → GitHub Releases, with SHA-256).
+- [x] In-app updater: background check every ~3 h, verified download, PackageInstaller install;
+      never during a workout, recording or while the app is open.
+- [x] AGPL-3.0 license, README, contributing/security docs, issue templates, fastlane metadata.
+- [ ] F-Droid / Play Store listing (needs a privacy policy and policy review first; see Known limits).
 
 ## 8. Claude access via MCP (deferred — owner decision 2026-11-30: "not now")
 Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up later.
@@ -98,8 +95,31 @@ Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up l
 - Alternative considered: full cloud copy + two-way sync (works with the phone off) — larger,
   stores health data in the cloud; would be part of milestone 6's optional cloud sync.
 
+## 9. Owner feedback round 1
+- [x] Routine import/export as JSON (Train → ⋮), Share → Gritmark from other apps, format in
+      `docs/ROUTINE_FORMAT.md` with a prompt for AI assistants.
+- [x] Route planning: tap points on a map (straight segments), loop / out-and-back, estimated
+      time from your own pace, GPX import; pick a route before starting and see it while recording.
+- [x] Barcode scanner crash: camera now stays bound for the whole screen and is torn down in a
+      safe order (analyzer → unbind → scanner → thread).
+- [x] Clear messages for network failures (offline vs. DNS blocked vs. timeout).
+- [x] In-app feedback → pre-filled GitHub issue; crash reports captured locally and offered on Today.
+- [x] Road-following route planning and place search (BRouter + Photon, approved by the owner
+      2026-11-30; only the points being joined / the typed text are sent).
+
+## 10. Owner feature requests (GitHub issues)
+- [x] #2 Training plans (dated multi-week schedule, Today card, week view, JSON import/export).
+- [x] #4 Lifting progression · [x] #5 Running goal · [x] #3 Structured runs · [x] #6 Reminders ·
+      [~] #8 History import (Strong, Hevy, generic CSV done; Liftoff needs an export sample; FIT runs not yet) · [x] #7 Body measurements
+
+## 11. Owner feature requests, round 2 (GitHub issues)
+- [x] #13 Edit finished workouts and log past ones
+- [x] #10 Target weights in routines and plans · [x] #12 Swap an exercise · [x] #15 Warm-ups and
+      plate calculator · [x] #11 Treadmill and manual runs · [x] #14 Maintenance estimate · [x] #16 Re-import updates in place · [x] #26 Pace plans · [x] #28 Automatic warm-ups ·
+      [x] #31 Plan sessions in the phone's calendar (CalendarContract sync, .ics export) ·
+      [x] #35 Timed runs: auto-finish with spoken summary, one-sided pace targets, quick runs
+
 ## Owner to-do (by hand)
-- Milestone 0 steps above (Android Studio, USB debugging, Health Connect).
 - `local.properties` in the repo root: `sdk.dir=…` (Android Studio writes it) and
   `USDA_API_KEY=your-key`. Without a key, food search falls back to USDA's shared `DEMO_KEY`,
   which allows only a few searches per hour.
@@ -114,13 +134,6 @@ Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up l
   `FoodApi.USER_AGENT` if you want to add one (kept generic so the public repo has no personal
   details).
 
-## 7. Distribution
-- [x] Signed release APK on every push (GitHub Actions → GitHub Releases, with SHA-256).
-- [x] In-app updater: background check every ~3 h, verified download, PackageInstaller install;
-      never during a workout, recording or while the app is open.
-- [x] AGPL-3.0 license, README, contributing/security docs, issue templates, fastlane metadata.
-- [ ] F-Droid / Play Store listing (needs a privacy policy and policy review first).
-
 ## Known limits
 - Food data quality depends on USDA / Open Food Facts; branded items may be incomplete.
 - Background GPS reliability varies by phone maker's battery management.
@@ -133,10 +146,3 @@ Goal: use Gritmark from the Claude phone app. Kept here so it can be picked up l
   switching to `play-services-mlkit-barcode-scanning` would shrink it to a few MB.
 - Robolectric can't idle with a text field inside a dialog, so dialog flows (quick add, naming)
   are covered by repository tests rather than UI tests.
-
-## 11. Owner feature requests, round 2 (GitHub issues)
-- [x] #13 Edit finished workouts and log past ones
-- [x] #10 Target weights in routines and plans · [x] #12 Swap an exercise · [x] #15 Warm-ups and
-      plate calculator · [x] #11 Treadmill and manual runs · [x] #14 Maintenance estimate · [x] #16 Re-import updates in place · [x] #26 Pace plans · [x] #28 Automatic warm-ups ·
-      [x] #31 Plan sessions in the phone's calendar (CalendarContract sync, .ics export) ·
-      [x] #35 Timed runs: auto-finish with spoken summary, one-sided pace targets, quick runs

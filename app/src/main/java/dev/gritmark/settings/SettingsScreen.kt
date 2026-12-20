@@ -56,7 +56,19 @@ class SettingsViewModel @Inject constructor(
     val health: HealthConnectManager,
     val updates: UpdateManager,
     calendar: dev.gritmark.plan.calendar.CalendarPrefsStore,
+    private val autoBackup: dev.gritmark.core.backup.AutoBackup,
 ) : ViewModel() {
+    val autoBackupPrefs = autoBackup.prefs
+    val autoBackupRunning = kotlinx.coroutines.flow.MutableStateFlow(false)
+    fun chooseBackupTarget(uri: android.net.Uri, mode: dev.gritmark.core.backup.AutoBackupMode, label: String) = viewModelScope.launch {
+        autoBackup.choose(uri, mode, label); backUpNow()
+    }
+    fun setAutoBackup(on: Boolean) = viewModelScope.launch { autoBackup.setEnabled(on) }
+    fun setAutoBackupDays(d: Int) = viewModelScope.launch { autoBackup.setEveryDays(d) }
+    fun backUpNow() = viewModelScope.launch {
+        autoBackupRunning.value = true
+        try { autoBackup.run(force = true) } finally { autoBackupRunning.value = false }
+    }
     val calendarPrefs = calendar.prefs
     fun setAutoUpdate(v: Boolean) = viewModelScope.launch { repo.setAutoUpdate(v) }
     fun setBodyGoal(g: dev.gritmark.progress.BodyGoal) = viewModelScope.launch { repo.setBodyGoal(g) }
@@ -284,6 +296,7 @@ private fun BackupSection(vm: SettingsViewModel) {
         modifier = Modifier.clickable { open.launch(arrayOf("application/zip", "application/octet-stream")) },
     )
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
+    AutoBackupSection(vm)
     confirmRestore?.let { uri ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmRestore = null },
@@ -303,6 +316,83 @@ private fun BackupSection(vm: SettingsViewModel) {
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmRestore = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** Automatic backups: a folder (dated copies, last 5 kept) or one file replaced each time. */
+@Composable
+private fun AutoBackupSection(vm: SettingsViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val p by vm.autoBackupPrefs.collectAsStateWithLifecycle(dev.gritmark.core.backup.AutoBackupPrefs())
+    val running by vm.autoBackupRunning.collectAsStateWithLifecycle()
+    var choose by remember { mutableStateOf(false) }
+    fun label(uri: android.net.Uri, fallback: String): String = runCatching {
+        val doc = if (android.provider.DocumentsContract.isTreeUri(uri))
+            android.provider.DocumentsContract.buildDocumentUriUsingTree(uri, android.provider.DocumentsContract.getTreeDocumentId(uri)) else uri
+        context.contentResolver.query(doc, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() ?: fallback
+    val folder = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) vm.chooseBackupTarget(uri, dev.gritmark.core.backup.AutoBackupMode.FOLDER, label(uri, "Chosen folder")) }
+    val file = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> if (uri != null) vm.chooseBackupTarget(uri, dev.gritmark.core.backup.AutoBackupMode.FILE, label(uri, "gritmark-backup.zip")) }
+
+    ListItem(
+        headlineContent = { Text("Automatic backup") },
+        supportingContent = {
+            Text(
+                if (p.target == null) "Back up on a schedule to a folder or file you choose."
+                else "${if (p.everyDays == 1) "Daily" else "Weekly"} to ${p.targetLabel}" +
+                    if (p.mode == dev.gritmark.core.backup.AutoBackupMode.FOLDER) " (keeps the last ${p.keep})" else " (replaced each time)"
+            )
+        },
+        trailingContent = {
+            androidx.compose.material3.Switch(p.enabled && p.target != null, { on -> if (on && p.target == null) choose = true else vm.setAutoBackup(on) },
+                modifier = Modifier.testTag("auto-backup"))
+        },
+    )
+    if (p.enabled && p.target != null) {
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.FilterChip(p.everyDays == 1, { vm.setAutoBackupDays(1) }, { Text("Daily") })
+            androidx.compose.material3.FilterChip(p.everyDays == 7, { vm.setAutoBackupDays(7) }, { Text("Weekly") })
+        }
+        val now = System.currentTimeMillis()
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a")
+        fun at(ms: Long) = fmt.format(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()))
+        val status = when {
+            p.lastError != null -> "Last attempt failed: ${p.lastError}" + (p.lastOk?.let { " Last good backup: ${at(it)}." } ?: "")
+            p.lastOk != null -> "Last backup: ${at(p.lastOk!!)}" + (p.lastFile?.let { " · $it" } ?: "")
+            else -> "No backup yet."
+        }
+        val bad = p.lastError != null || dev.gritmark.core.backup.AutoBackups.overdue(p.lastOk, now, p.everyDays)
+        Text(status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("auto-backup-status"),
+            color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.padding(horizontal = 8.dp)) {
+            androidx.compose.material3.TextButton(enabled = !running, onClick = { vm.backUpNow() }) { Text(if (running) "Backing up…" else "Back up now") }
+            androidx.compose.material3.TextButton(onClick = { choose = true }) { Text("Change location") }
+        }
+    }
+    if (choose) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { choose = false },
+        title = { Text("Where should backups go?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ListItem(
+                    headlineContent = { Text("A folder") },
+                    supportingContent = { Text("A new dated copy each time; the last 5 are kept. Works with phone storage, SD cards and cloud apps that offer folders.") },
+                    modifier = Modifier.clickable { choose = false; folder.launch(null) },
+                )
+                ListItem(
+                    headlineContent = { Text("One file, replaced each time") },
+                    supportingContent = { Text("Pick Google Drive (or any app) in the file picker if it doesn't offer folders.") },
+                    modifier = Modifier.clickable { choose = false; file.launch("gritmark-backup.zip") },
+                )
+                Text("Backups aren't encrypted, so pick somewhere private.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { choose = false }) { Text("Cancel") } },
+    )
 }
 
 @Composable

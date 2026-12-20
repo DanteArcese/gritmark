@@ -20,6 +20,7 @@ class GritmarkApp : Application() {
     @Inject lateinit var reminders: dev.gritmark.core.remind.ReminderScheduler
     @Inject lateinit var widgetData: dev.gritmark.core.widget.WidgetData
     @Inject lateinit var calendarSync: dev.gritmark.plan.calendar.CalendarSync
+    @Inject lateinit var autoBackup: dev.gritmark.core.backup.AutoBackup
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     @OptIn(kotlinx.coroutines.FlowPreview::class)
@@ -48,6 +49,13 @@ class GritmarkApp : Application() {
         // Plan → device calendar (#31): re-sync shortly after anything it shows changes.
         appScope.launch {
             calendarSync.source().debounce(1500).collectLatest { runCatching { calendarSync.sync() } }
+        }
+        // Automatic backups: a daily job that backs up when one is due.
+        appScope.launch {
+            autoBackup.prefs.map { it.enabled && it.target != null }.distinctUntilChanged().collect { on ->
+                // WorkManager may be unavailable (tests); a missed schedule is retried on next launch.
+                runCatching { dev.gritmark.core.backup.AutoBackupWorker.schedule(this@GritmarkApp, on) }
+            }
         }
         // Self-updates from GitHub Releases (only for builds made by the release workflow).
         if (updates.supported) appScope.launch {

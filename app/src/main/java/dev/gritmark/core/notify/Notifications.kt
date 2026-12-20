@@ -11,6 +11,7 @@ object Channels {
     const val REST_DONE = "rest_done"
     const val RECORDING = "recording"
     const val UPDATES = "updates"
+    const val BACKUPS = "backups"
 
     fun create(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -38,6 +39,11 @@ object Channels {
         nm.createNotificationChannel(
             NotificationChannel(UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "New Gritmark versions from GitHub"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(BACKUPS, "Backups", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When an automatic backup fails"
             }
         )
         // One channel per reminder type so each can be silenced in Android settings.
