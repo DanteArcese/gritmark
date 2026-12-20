@@ -101,7 +101,7 @@ After that, updates install automatically — but never while you're using the a
   centre, to rank nearby places) to Photon, and "Follow roads" sends only the two points being
   joined to BRouter. Update checks only ask GitHub for the latest release. Your diary, workouts,
   routes and body data never leave the phone unless you export them or turn on Health Connect.
-- Android cloud backup is switched off for Gritmark on purpose; use **Settings → Backup** to keep
+- Android cloud backup is switched off for Gritmark on purpose; use **Settings → Backup** (one-off or automatic, daily/weekly to a folder or file you choose) to keep
   your own copy.
 
 ## Building from source
