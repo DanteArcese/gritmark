@@ -3,6 +3,10 @@
 Gritmark is released continuously: every push to `main` becomes a GitHub Release
 (`v0.6.<build>`). Notable changes are summarised here.
 
+## 0.29.1 — Install with Obtainium
+- README: step-by-step install and updates through Obtainium, as an alternative to the built-in
+  updater.
+
 ## 0.29 — Automatic backups
 - Settings → Backup → Automatic backup (off by default): daily or weekly, to a folder you choose
   (a new dated copy each time; the last 5 are kept) or to one file that's replaced each time,

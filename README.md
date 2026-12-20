@@ -81,7 +81,8 @@ No account. No server. No ads.
 |---|---|
 | **Android 9+** | [**Latest APK from GitHub Releases**](https://github.com/DanteArcese/gritmark/releases/latest) — every push to `main` publishes a new signed build |
 | **Updates** | Built in: **Settings → Updates**. Gritmark checks GitHub every few hours and installs new versions itself |
-| **Other stores** | Not on Google Play or F-Droid (yet) |
+| **Obtainium** | Install and update straight from GitHub with [Obtainium](https://github.com/ImranR98/Obtainium) (see below) |
+| **Other stores** | F-Droid is in progress; Google Play is a long-term goal |
 
 1. On your phone, open the latest release and download `gritmark-<version>.apk`.
 2. Open it and allow your browser to install apps when Android asks.
@@ -89,9 +90,21 @@ No account. No server. No ads.
 
 After that, updates install automatically — but never while you're using the app, recording a run or in a workout; you'll see a card on **Today** instead. On Android 12 and newer the first self-update asks you to confirm once; later ones are silent. Each APK is published with a `.sha256` checksum, which the updater verifies before installing.
 
-> [!TIP]
-> Prefer an update manager? [Obtainium](https://github.com/ImranR98/Obtainium) can track
-> `https://github.com/DanteArcese/gritmark` too.
+### With Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) is a free, open-source app that installs apps
+from their GitHub releases and keeps them updated, a handy way to follow several apps like this
+in one place.
+
+1. Install Obtainium from its [GitHub releases](https://github.com/ImranR98/Obtainium/releases),
+   [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/dev.imranr.obtainium) or
+   [F-Droid](https://f-droid.org/packages/dev.imranr.obtainium.fdroid/).
+2. In Obtainium tap **Add app**, paste `https://github.com/DanteArcese/gritmark` and tap **Add**.
+3. Tap **Install**. Obtainium checks for new versions in the background and notifies you.
+
+Both routes install the same signed APK, so you can switch between them without losing data. If
+Obtainium handles updates, turn off **Settings → Updates → Update automatically** in Gritmark so you
+aren't asked twice.
 
 ## Your data
 
